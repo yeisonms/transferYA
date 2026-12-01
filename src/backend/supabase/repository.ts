@@ -44,6 +44,15 @@ import {
   isUniqueBankTransactionReference,
 } from '../../domain/idempotency/fingerprint.js';
 import { cleanCopAmount } from '../../domain/parser/engine.js';
+import type {
+  CommissionRecord,
+  CreateCommissionInput,
+  CreateLedgerEntryInput,
+  IAdminFinanceRepository,
+  LedgerEntryRecord,
+  SalesAgentRecord,
+  UpsertSalesAgentInput,
+} from '../admin/finance-types.js';
 
 export interface SupabaseConfig {
   supabaseUrl: string;
@@ -89,6 +98,7 @@ export class SupabaseRepository
     IPaymentFingerprintRepository,
     IMerchantRoutingRepository,
     IAdminSubscriptionsRepository,
+    IAdminFinanceRepository,
     IBillingInvoicesRepository,
     INonceCache
 {
@@ -1210,6 +1220,8 @@ export class SupabaseRepository
       status?: string;
       billing_phone?: string;
       plan_id?: string;
+      acquisition_channel?: string | null;
+      sales_agent_id?: string | null;
       updated_at?: string;
     },
   ): Promise<AdminMerchantRow | null> {
@@ -1824,5 +1836,404 @@ export class SupabaseRepository
       console.error('Error de red consultando web_push_subscriptions:', err);
       return [];
     }
+  }
+
+  // ==========================================
+  // MÓDULO CONTABLE Y COMISIONISTAS SUPER-ADMIN (IAdminFinanceRepository)
+  // ==========================================
+
+  private isMissingFinanceSchemaError(status: number, errText: string): boolean {
+    return (
+      status === 404 ||
+      errText.includes('PGRST205') ||
+      errText.includes('PGRST204') ||
+      errText.includes('does not exist')
+    );
+  }
+
+  private mapSalesAgentRow(row: any): SalesAgentRecord {
+    return {
+      id: String(row.id),
+      name: String(row.name ?? ''),
+      phone: row.phone ?? null,
+      payoutAccount: row.payout_account ?? null,
+      firstPaymentRate: Number(row.first_payment_rate ?? 70),
+      secondPaymentRate: Number(row.second_payment_rate ?? 30),
+      status: row.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+      notes: row.notes ?? null,
+      createdAt: String(row.created_at ?? new Date().toISOString()),
+      updatedAt: String(row.updated_at ?? row.created_at ?? new Date().toISOString()),
+    };
+  }
+
+  private mapLedgerEntryRow(row: any): LedgerEntryRecord {
+    return {
+      id: String(row.id),
+      entryDate: String(row.entry_date ?? '').slice(0, 10),
+      entryType: row.entry_type === 'EXPENSE' ? 'EXPENSE' : 'INCOME',
+      category: String(row.category ?? 'other_expense'),
+      description: String(row.description ?? ''),
+      listPriceCop: Number(row.list_price_cop ?? 0),
+      discountCop: Number(row.discount_cop ?? 0),
+      amountCop: Number(row.amount_cop ?? 0),
+      billingCycle: row.billing_cycle ?? null,
+      paymentMethod: String(row.payment_method ?? 'nequi'),
+      merchantId: row.merchant_id ?? null,
+      salesAgentId: row.sales_agent_id ?? null,
+      invoiceReference: row.invoice_reference ?? null,
+      notes: row.notes ?? null,
+      createdAt: String(row.created_at ?? new Date().toISOString()),
+    };
+  }
+
+  private mapCommissionRow(row: any): CommissionRecord {
+    return {
+      id: String(row.id),
+      salesAgentId: String(row.sales_agent_id),
+      merchantId: String(row.merchant_id),
+      ledgerEntryId: row.ledger_entry_id ?? null,
+      paymentNumber: Number(row.payment_number ?? 1),
+      commissionType:
+        row.commission_type === 'MANUAL_ANNUAL' || row.commission_type === 'MANUAL_CUSTOM'
+          ? row.commission_type
+          : 'AUTO_MONTHLY',
+      planId: row.plan_id ?? null,
+      baseAmountCop: Number(row.base_amount_cop ?? 0),
+      ratePct: Number(row.rate_pct ?? 0),
+      commissionAmountCop: Number(row.commission_amount_cop ?? 0),
+      status:
+        row.status === 'PAID' || row.status === 'CANCELLED' ? row.status : 'PENDING',
+      earnedDate: String(row.earned_date ?? '').slice(0, 10),
+      paidAt: row.paid_at ?? null,
+      payoutLedgerEntryId: row.payout_ledger_entry_id ?? null,
+      notes: row.notes ?? null,
+      createdAt: String(row.created_at ?? new Date().toISOString()),
+      updatedAt: String(row.updated_at ?? row.created_at ?? new Date().toISOString()),
+    };
+  }
+
+  async getAllSalesAgents(): Promise<SalesAgentRecord[]> {
+    try {
+      const res = await fetch(
+        `${this.baseUrl}/rest/v1/admin_sales_agents?select=*&order=created_at.desc`,
+        { headers: this.headers },
+      );
+      if (!res.ok) {
+        const errText = await res.text();
+        if (this.isMissingFinanceSchemaError(res.status, errText)) return [];
+        throw new Error(`Error leyendo comisionistas (${res.status}): ${errText}`);
+      }
+      const rows = (await res.json()) as any[];
+      return Array.isArray(rows) ? rows.map((r) => this.mapSalesAgentRow(r)) : [];
+    } catch (err: any) {
+      if (String(err?.message || '').includes('Falta ejecutar')) throw err;
+      console.warn('Advertencia leyendo admin_sales_agents:', err);
+      return [];
+    }
+  }
+
+  async upsertSalesAgent(input: UpsertSalesAgentInput): Promise<SalesAgentRecord> {
+    const nowIso = new Date().toISOString();
+    const payload: Record<string, any> = {
+      name: input.name.trim(),
+      phone: input.phone ?? null,
+      payout_account: input.payoutAccount ?? null,
+      first_payment_rate: Number(input.firstPaymentRate ?? 70),
+      second_payment_rate: Number(input.secondPaymentRate ?? 30),
+      status: input.status ?? 'ACTIVE',
+      notes: input.notes ?? null,
+      updated_at: nowIso,
+    };
+
+    const url = input.id
+      ? `${this.baseUrl}/rest/v1/admin_sales_agents?id=eq.${encodeURIComponent(input.id)}`
+      : `${this.baseUrl}/rest/v1/admin_sales_agents`;
+    const method = input.id ? 'PATCH' : 'POST';
+
+    const res = await fetch(url, {
+      method,
+      headers: this.headers,
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      if (this.isMissingFinanceSchemaError(res.status, errText)) {
+        throw new Error(
+          'Falta ejecutar la migración SQL 20261201000001_superadmin_finance_accounting.sql en Supabase para guardar comisionistas.',
+        );
+      }
+      throw new Error(`Error guardando comisionista (${res.status}): ${errText}`);
+    }
+
+    const rows = (await res.json()) as any[];
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('No se recibió respuesta del comisionista guardado.');
+    }
+    return this.mapSalesAgentRow(rows[0]);
+  }
+
+  async deleteSalesAgent(agentId: string): Promise<boolean> {
+    const res = await fetch(
+      `${this.baseUrl}/rest/v1/admin_sales_agents?id=eq.${encodeURIComponent(agentId)}`,
+      {
+        method: 'DELETE',
+        headers: this.headers,
+      },
+    );
+    if (!res.ok) {
+      const errText = await res.text();
+      if (res.status === 409) {
+        throw new Error(
+          'No se puede eliminar este comisionista porque tiene comisiones registradas. Cámbialo a INACTIVO en su lugar.',
+        );
+      }
+      throw new Error(`Error eliminando comisionista (${res.status}): ${errText}`);
+    }
+    return true;
+  }
+
+  async updateMerchantAttribution(
+    merchantId: string,
+    attribution: {
+      salesAgentId?: string | null;
+      acquisitionChannel?: string;
+    },
+  ): Promise<void> {
+    const updates: Record<string, any> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (attribution.salesAgentId !== undefined) {
+      updates.sales_agent_id = attribution.salesAgentId || null;
+    }
+    if (attribution.acquisitionChannel !== undefined) {
+      updates.acquisition_channel = attribution.acquisitionChannel || 'directo';
+    }
+
+    const res = await fetch(
+      `${this.baseUrl}/rest/v1/merchants?id=eq.${encodeURIComponent(merchantId)}`,
+      {
+        method: 'PATCH',
+        headers: this.headers,
+        body: JSON.stringify(updates),
+      },
+    );
+
+    if (!res.ok) {
+      const errText = await res.text();
+      if (this.isMissingFinanceSchemaError(res.status, errText)) {
+        throw new Error(
+          'Falta ejecutar la migración SQL 20261201000001_superadmin_finance_accounting.sql en Supabase (columnas sales_agent_id / acquisition_channel).',
+        );
+      }
+      throw new Error(`Error actualizando atribución del comercio (${res.status}): ${errText}`);
+    }
+  }
+
+  async getLedgerEntries(filter?: {
+    fromDate?: string;
+    toDate?: string;
+  }): Promise<LedgerEntryRecord[]> {
+    try {
+      const params = new URLSearchParams();
+      params.set('select', '*');
+      params.set('order', 'entry_date.desc,created_at.desc');
+      if (filter?.fromDate) {
+        params.append('entry_date', `gte.${filter.fromDate}`);
+      }
+      if (filter?.toDate) {
+        params.append('entry_date', `lte.${filter.toDate}`);
+      }
+
+      const res = await fetch(`${this.baseUrl}/rest/v1/admin_ledger_entries?${params.toString()}`, {
+        headers: this.headers,
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        if (this.isMissingFinanceSchemaError(res.status, errText)) return [];
+        throw new Error(`Error consultando libro contable (${res.status}): ${errText}`);
+      }
+      const rows = (await res.json()) as any[];
+      return Array.isArray(rows) ? rows.map((r) => this.mapLedgerEntryRow(r)) : [];
+    } catch (err) {
+      console.warn('Advertencia leyendo admin_ledger_entries:', err);
+      return [];
+    }
+  }
+
+  async createLedgerEntry(input: CreateLedgerEntryInput): Promise<LedgerEntryRecord> {
+    const payload = {
+      entry_date: input.entryDate || new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10),
+      entry_type: input.entryType,
+      category: input.category,
+      description: input.description.trim(),
+      list_price_cop: Math.max(0, Math.round(input.listPriceCop ?? input.amountCop)),
+      discount_cop: Math.max(0, Math.round(input.discountCop ?? 0)),
+      amount_cop: Math.max(0, Math.round(input.amountCop)),
+      billing_cycle: input.billingCycle ?? null,
+      payment_method: input.paymentMethod ?? 'nequi',
+      merchant_id: input.merchantId ?? null,
+      sales_agent_id: input.salesAgentId ?? null,
+      invoice_reference: input.invoiceReference ?? null,
+      notes: input.notes ?? null,
+    };
+
+    const res = await fetch(`${this.baseUrl}/rest/v1/admin_ledger_entries`, {
+      method: 'POST',
+      headers: this.headers,
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      if (this.isMissingFinanceSchemaError(res.status, errText)) {
+        throw new Error(
+          'Falta ejecutar la migración SQL 20261201000001_superadmin_finance_accounting.sql en Supabase para registrar movimientos contables.',
+        );
+      }
+      throw new Error(`Error creando movimiento contable (${res.status}): ${errText}`);
+    }
+
+    const rows = (await res.json()) as any[];
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('No se recibió el movimiento contable creado.');
+    }
+    return this.mapLedgerEntryRow(rows[0]);
+  }
+
+  async deleteLedgerEntry(entryId: string): Promise<boolean> {
+    const res = await fetch(
+      `${this.baseUrl}/rest/v1/admin_ledger_entries?id=eq.${encodeURIComponent(entryId)}`,
+      {
+        method: 'DELETE',
+        headers: this.headers,
+      },
+    );
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Error eliminando movimiento contable (${res.status}): ${errText}`);
+    }
+    return true;
+  }
+
+  async getCommissionRecords(): Promise<CommissionRecord[]> {
+    try {
+      const res = await fetch(
+        `${this.baseUrl}/rest/v1/admin_commission_records?select=*&order=earned_date.desc,created_at.desc`,
+        { headers: this.headers },
+      );
+      if (!res.ok) {
+        const errText = await res.text();
+        if (this.isMissingFinanceSchemaError(res.status, errText)) return [];
+        throw new Error(`Error consultando comisiones (${res.status}): ${errText}`);
+      }
+      const rows = (await res.json()) as any[];
+      return Array.isArray(rows) ? rows.map((r) => this.mapCommissionRow(r)) : [];
+    } catch (err) {
+      console.warn('Advertencia leyendo admin_commission_records:', err);
+      return [];
+    }
+  }
+
+  async createCommissionRecord(input: CreateCommissionInput): Promise<CommissionRecord> {
+    const payload = {
+      sales_agent_id: input.salesAgentId,
+      merchant_id: input.merchantId,
+      ledger_entry_id: input.ledgerEntryId ?? null,
+      payment_number: Math.max(1, Math.round(input.paymentNumber ?? 1)),
+      commission_type: input.commissionType,
+      plan_id: input.planId ?? null,
+      base_amount_cop: Math.max(0, Math.round(input.baseAmountCop)),
+      rate_pct: Number(input.ratePct ?? 0),
+      commission_amount_cop: Math.max(0, Math.round(input.commissionAmountCop)),
+      status: input.status ?? 'PENDING',
+      earned_date: input.earnedDate || new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10),
+      notes: input.notes ?? null,
+    };
+
+    const res = await fetch(`${this.baseUrl}/rest/v1/admin_commission_records`, {
+      method: 'POST',
+      headers: this.headers,
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      if (this.isMissingFinanceSchemaError(res.status, errText)) {
+        throw new Error(
+          'Falta ejecutar la migración SQL 20261201000001_superadmin_finance_accounting.sql en Supabase para registrar comisiones.',
+        );
+      }
+      throw new Error(`Error creando registro de comisión (${res.status}): ${errText}`);
+    }
+
+    const rows = (await res.json()) as any[];
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('No se recibió la comisión creada.');
+    }
+    return this.mapCommissionRow(rows[0]);
+  }
+
+  async countAutoMonthlyCommissionsForMerchant(merchantId: string): Promise<number> {
+    try {
+      const res = await fetch(
+        `${this.baseUrl}/rest/v1/admin_commission_records?merchant_id=eq.${encodeURIComponent(
+          merchantId,
+        )}&commission_type=eq.AUTO_MONTHLY&status=neq.CANCELLED&select=id`,
+        { headers: this.headers },
+      );
+      if (!res.ok) return 0;
+      const rows = (await res.json()) as any[];
+      return Array.isArray(rows) ? rows.length : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  async markCommissionsPaid(params: {
+    commissionIds: string[];
+    paidAtIso: string;
+    payoutLedgerEntryId: string;
+  }): Promise<CommissionRecord[]> {
+    if (!params.commissionIds || params.commissionIds.length === 0) return [];
+    const inClause = params.commissionIds.map((id) => encodeURIComponent(id)).join(',');
+    const res = await fetch(
+      `${this.baseUrl}/rest/v1/admin_commission_records?id=in.(${inClause})`,
+      {
+        method: 'PATCH',
+        headers: this.headers,
+        body: JSON.stringify({
+          status: 'PAID',
+          paid_at: params.paidAtIso,
+          payout_ledger_entry_id: params.payoutLedgerEntryId,
+          updated_at: params.paidAtIso,
+        }),
+      },
+    );
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Error liquidando comisiones (${res.status}): ${errText}`);
+    }
+    const rows = (await res.json()) as any[];
+    return Array.isArray(rows) ? rows.map((r) => this.mapCommissionRow(r)) : [];
+  }
+
+  async cancelCommissionRecord(commissionId: string): Promise<boolean> {
+    const res = await fetch(
+      `${this.baseUrl}/rest/v1/admin_commission_records?id=eq.${encodeURIComponent(commissionId)}`,
+      {
+        method: 'PATCH',
+        headers: this.headers,
+        body: JSON.stringify({
+          status: 'CANCELLED',
+          updated_at: new Date().toISOString(),
+        }),
+      },
+    );
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Error anulando comisión (${res.status}): ${errText}`);
+    }
+    return true;
   }
 }

@@ -224,5 +224,26 @@ describe('Validación de Migraciones Supabase DDL y Políticas de Aislamiento RL
       expect(sql).toMatch(/NOTIFY\s+pgrst/i);
     });
   });
+
+  describe('9. Migración de Contabilidad Super-Admin, Ingresos/Egresos y Comisiones 70%/30%', () => {
+    it('debe definir admin_sales_agents, admin_ledger_entries y admin_commission_records con RLS estricto', () => {
+      const financeMigrationPath = resolve(
+        migrationsDir,
+        '20261201000001_superadmin_finance_accounting.sql',
+      );
+      expect(existsSync(financeMigrationPath)).toBe(true);
+      const sql = readFileSync(financeMigrationPath, 'utf-8');
+
+      expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS\s+admin_sales_agents/i);
+      expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS\s+admin_ledger_entries/i);
+      expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS\s+admin_commission_records/i);
+      expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS\s+sales_agent_id/i);
+      expect(sql).toMatch(/ALTER TABLE\s+admin_sales_agents\s+ENABLE ROW LEVEL SECURITY/i);
+      expect(sql).toMatch(/ALTER TABLE\s+admin_ledger_entries\s+ENABLE ROW LEVEL SECURITY/i);
+      expect(sql).toMatch(/ALTER TABLE\s+admin_commission_records\s+ENABLE ROW LEVEL SECURITY/i);
+      expect(sql).toMatch(/prevent_merchant_billing_tampering/i);
+      expect(sql).toMatch(/NOTIFY\s+pgrst/i);
+    });
+  });
 });
 

@@ -801,6 +801,40 @@
       border-color: #94A3B8 !important;
     }
 
+    /* Sub-tabs Super-Admin (Comercios / Contabilidad / Comisionistas) */
+    html.dark #adminSubTabs {
+      background-color: #0D1520;
+      border-color: #1E293B;
+    }
+    html.dark #adminSubTabs .admin-subtab-btn {
+      color: #94A3B8;
+      background-color: transparent;
+    }
+    html.dark #adminSubTabs .admin-subtab-btn:not(.is-active):hover {
+      color: #FFFFFF;
+    }
+    html.dark #adminSubTabs .admin-subtab-btn.is-active {
+      background-color: #233044;
+      color: #F59E0B;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+    html:not(.dark) #adminSubTabs {
+      background-color: #F1F5F9 !important;
+      border-color: #CBD5E1 !important;
+    }
+    html:not(.dark) #adminSubTabs .admin-subtab-btn {
+      color: #475569 !important;
+      background-color: transparent !important;
+    }
+    html:not(.dark) #adminSubTabs .admin-subtab-btn:not(.is-active):hover {
+      color: #0F172A !important;
+    }
+    html:not(.dark) #adminSubTabs .admin-subtab-btn.is-active {
+      background-color: #0F172A !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16) !important;
+    }
+
     /* Tabs de Vinculación en Pairing Modal */
     html:not(.dark) #pairingModal .grid.grid-cols-2,
     html:not(.dark) #pairingModal .grid.grid-cols-3 {
@@ -3332,7 +3366,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <button onclick="loadAdminMerchants(true)" id="adminRefreshBtn"
+              <button onclick="refreshActiveAdminView(true)" id="adminRefreshBtn"
                 class="px-3.5 py-2 rounded-lg bg-ty-surface border border-ty-border hover:border-ty-amber text-xs font-mono text-ty-muted hover:text-white transition-all flex items-center gap-1.5">
                 <svg id="adminRefreshIcon" class="w-4 h-4 text-ty-amber" fill="none" stroke="currentColor"
                   viewBox="0 0 24 24">
@@ -3344,6 +3378,24 @@
             </div>
           </div>
 
+          <!-- Sub-navegación Super-Admin: Comercios / Contabilidad / Comisionistas -->
+          <div id="adminSubTabs" class="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border">
+            <button type="button" onclick="switchAdminSubTab('merchants')" data-admin-subtab="merchants"
+              class="admin-subtab-btn is-active px-3.5 py-2 rounded-lg text-xs font-mono font-bold transition-all flex items-center gap-1.5">
+              <span>👥 Comercios &amp; Aprobaciones</span>
+            </button>
+            <button type="button" onclick="switchAdminSubTab('accounting')" data-admin-subtab="accounting"
+              class="admin-subtab-btn px-3.5 py-2 rounded-lg text-xs font-mono font-bold transition-all flex items-center gap-1.5">
+              <span>💰 Contabilidad (Ingresos / Egresos)</span>
+            </button>
+            <button type="button" onclick="switchAdminSubTab('commissions')" data-admin-subtab="commissions"
+              class="admin-subtab-btn px-3.5 py-2 rounded-lg text-xs font-mono font-bold transition-all flex items-center gap-1.5">
+              <span>🤝 Comisionistas (70% / 30%)</span>
+              <span id="adminCommPendingBadge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] bg-ty-amber text-black font-bold">0</span>
+            </button>
+          </div>
+
+          <div id="adminSubTabMerchants" class="space-y-6">
           <!-- Banner Dogfooding Telemetría MurSat -->
           <div
             class="p-4 bg-ty-surface-low border border-ty-emerald/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -3452,6 +3504,184 @@
               <div class="p-8 text-center text-xs font-mono text-ty-muted">Cargando base de comercios...</div>
             </div>
           </div>
+          </div><!-- /adminSubTabMerchants -->
+
+          <!-- ================================================================== -->
+          <!-- SUB-TAB 2: CONTABILIDAD (INGRESOS, DESCUENTOS Y EGRESOS) -->
+          <!-- ================================================================== -->
+          <div id="adminSubTabAccounting" class="hidden space-y-6">
+            <!-- Barra de Filtros y Acciones -->
+            <div class="p-4 bg-ty-surface-low border border-ty-border rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="setAdminFinancePeriodPreset('month')" class="fin-period-btn px-2.5 py-1.5 rounded-lg text-xs font-mono bg-ty-emerald text-black font-bold" data-fin-period="month">Este Mes</button>
+                <button type="button" onclick="setAdminFinancePeriodPreset('prev_month')" class="fin-period-btn px-2.5 py-1.5 rounded-lg text-xs font-mono bg-ty-surface border border-ty-border text-ty-muted hover:text-white" data-fin-period="prev_month">Mes Anterior</button>
+                <button type="button" onclick="setAdminFinancePeriodPreset('all')" class="fin-period-btn px-2.5 py-1.5 rounded-lg text-xs font-mono bg-ty-surface border border-ty-border text-ty-muted hover:text-white" data-fin-period="all">Todo el Historial</button>
+                <div class="flex items-center gap-1.5 text-xs font-mono">
+                  <input type="date" id="finFromDate" onchange="onAdminFinanceDateChange()" class="bg-ty-surface border border-ty-border rounded-lg px-2 py-1 text-xs text-white" />
+                  <span class="text-ty-muted">a</span>
+                  <input type="date" id="finToDate" onchange="onAdminFinanceDateChange()" class="bg-ty-surface border border-ty-border rounded-lg px-2 py-1 text-xs text-white" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="exportAdminLedgerCsv()" class="px-3 py-1.5 rounded-lg bg-ty-surface border border-ty-border hover:border-ty-cyan text-xs font-mono text-ty-muted hover:text-white transition-all">
+                  📥 Exportar CSV
+                </button>
+                <button type="button" onclick="openAdminLedgerModal('EXPENSE')" class="px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/40 hover:bg-rose-500 hover:text-white text-rose-400 text-xs font-mono font-bold transition-all">
+                  − Registrar Gasto
+                </button>
+                <button type="button" onclick="openAdminLedgerModal('INCOME')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-mono font-bold transition-all">
+                  + Registrar Ingreso
+                </button>
+              </div>
+            </div>
+
+            <!-- Referencia de Consumo Meta WhatsApp (Ingreso manual de factura) -->
+            <div class="p-4 bg-ty-surface-low border border-sky-500/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div class="space-y-0.5">
+                <div class="font-bold font-mono text-sky-400 flex items-center gap-2">
+                  <span>💬 Referencia de Consumo Meta Cloud API (WhatsApp)</span>
+                </div>
+                <p class="text-ty-muted">
+                  Alertas enviadas este mes (todos los comercios): <strong class="text-white font-mono" id="finMetaMonthAlerts">0</strong> mensajes ·
+                  Costo estimado referencial: <strong class="text-sky-400 font-mono" id="finMetaEstimatedCost">$0 COP</strong>.
+                  <span class="opacity-80">El cobro real de Meta lo agregas manualmente según tu factura.</span>
+                </p>
+              </div>
+              <button type="button" onclick="openAdminLedgerModal('EXPENSE', 'meta_whatsapp_cost', 'Factura Meta Cloud API WhatsApp')"
+                class="shrink-0 px-3 py-2 rounded-lg bg-sky-500/15 border border-sky-500/40 hover:bg-sky-500 hover:text-black text-sky-400 font-mono font-bold text-xs transition-all">
+                🧾 Registrar factura Meta
+              </button>
+            </div>
+
+            <!-- 5 KPIs Contables -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div class="p-4 bg-ty-surface-low border border-ty-emerald/30 rounded-xl space-y-1">
+                <div class="text-[11px] font-mono uppercase text-ty-emerald">Ingresos Netos</div>
+                <div class="text-xl font-bold font-mono text-white" id="finKpiIncome">$0</div>
+                <div class="text-[10px] font-mono text-ty-muted" id="finKpiDiscounts">Descuentos: $0</div>
+              </div>
+              <div class="p-4 bg-ty-surface-low border border-ty-rose/30 rounded-xl space-y-1">
+                <div class="text-[11px] font-mono uppercase text-ty-rose">Egresos Totales (Caja)</div>
+                <div class="text-xl font-bold font-mono text-ty-rose" id="finKpiExpenses">$0</div>
+                <div class="text-[10px] font-mono text-ty-muted" id="finKpiExpensesCount">0 egresos</div>
+              </div>
+              <div class="p-4 bg-ty-surface-low border border-purple-500/30 rounded-xl space-y-1">
+                <div class="text-[11px] font-mono uppercase text-purple-400">Marketing / Ads / IA</div>
+                <div class="text-xl font-bold font-mono text-white" id="finKpiMarketing">$0</div>
+                <div class="text-[10px] font-mono text-ty-muted" id="finKpiMetaCost">Meta WA pagado: $0</div>
+              </div>
+              <div class="p-4 bg-ty-surface-low border border-ty-amber/30 rounded-xl space-y-1">
+                <div class="text-[11px] font-mono uppercase text-ty-amber">Comisiones por Pagar</div>
+                <div class="text-xl font-bold font-mono text-ty-amber" id="finKpiPendingComm">$0</div>
+                <div class="text-[10px] font-mono text-ty-muted" id="finKpiPaidComm">Pagadas: $0</div>
+              </div>
+              <div class="p-4 bg-ty-surface-low border border-ty-cyan/40 rounded-xl space-y-1">
+                <div class="text-[11px] font-mono uppercase text-ty-cyan">Utilidad Neta Real</div>
+                <div class="text-xl font-bold font-mono text-white" id="finKpiNetCash">$0</div>
+                <div class="text-[10px] font-mono text-ty-muted" id="finKpiNetAfterComm">Post-comisiones: $0</div>
+              </div>
+            </div>
+
+            <!-- Desglose por Categoría de Egreso -->
+            <div class="p-4 bg-ty-surface-low border border-ty-border rounded-xl space-y-2">
+              <div class="text-[11px] font-mono uppercase text-ty-muted font-bold">Distribución de Egresos del Período</div>
+              <div id="finCategoryBreakdown" class="flex flex-wrap gap-2 text-xs font-mono">
+                <span class="text-ty-muted">Sin egresos en el período.</span>
+              </div>
+            </div>
+
+            <!-- Libro Contable -->
+            <div class="bg-ty-surface-low border border-ty-border rounded-xl overflow-hidden shadow-sm">
+              <div class="p-4 border-b border-ty-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-white">Libro Diario de Movimientos (Ingresos &amp; Egresos)</h3>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="setAdminLedgerTypeFilter('ALL')" data-ledger-filter="ALL" class="admin-ledger-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface-high text-ty-amber font-bold border border-ty-amber/40">Todos</button>
+                  <button type="button" onclick="setAdminLedgerTypeFilter('INCOME')" data-ledger-filter="INCOME" class="admin-ledger-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface text-ty-muted border border-ty-border">Ingresos</button>
+                  <button type="button" onclick="setAdminLedgerTypeFilter('EXPENSE')" data-ledger-filter="EXPENSE" class="admin-ledger-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface text-ty-muted border border-ty-border">Egresos</button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs font-mono">
+                  <thead class="border-b border-ty-border text-ty-muted uppercase text-[10px]">
+                    <tr>
+                      <th class="p-3">Fecha</th>
+                      <th class="p-3">Tipo / Categoría</th>
+                      <th class="p-3">Detalle / Comercio / Vendedor</th>
+                      <th class="p-3 text-right">Lista / Dto</th>
+                      <th class="p-3 text-right">Neto (COP)</th>
+                      <th class="p-3 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminLedgerTableBody" class="divide-y divide-ty-border">
+                    <tr><td colspan="6" class="p-6 text-center text-ty-muted">Cargando libro contable...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div><!-- /adminSubTabAccounting -->
+
+          <!-- ================================================================== -->
+          <!-- SUB-TAB 3: COMISIONISTAS & LIQUIDACIONES (70% / 30% + ANUAL MANUAL) -->
+          <!-- ================================================================== -->
+          <div id="adminSubTabCommissions" class="hidden space-y-6">
+            <div class="p-4 bg-ty-surface-low border border-ty-amber/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="text-xs space-y-0.5">
+                <div class="font-bold text-white flex items-center gap-2">
+                  <span>Reglas Activas de Comisión TransferYA</span>
+                </div>
+                <p class="text-ty-muted">
+                  Mensuales con vendedor asignado: <strong class="text-ty-emerald">70%</strong> en 1.er pago + <strong class="text-ty-cyan">30%</strong> en 2.do pago ·
+                  <strong class="text-ty-amber">Planes Anuales:</strong> comisión manual · <strong class="text-ty-muted">Add-ons:</strong> excluidos.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" onclick="openAdminManualCommissionModal()" class="px-3 py-1.5 rounded-lg bg-ty-surface border border-ty-border hover:border-ty-amber text-xs font-mono text-white transition-all">
+                  + Comisión Manual (Anual)
+                </button>
+                <button type="button" onclick="openAdminAgentModal()" class="px-3 py-1.5 rounded-lg bg-ty-amber hover:brightness-110 text-black text-xs font-mono font-bold transition-all">
+                  + Nuevo Comisionista
+                </button>
+              </div>
+            </div>
+
+            <!-- Tarjetas Resumen de Comisionistas -->
+            <div id="adminAgentsCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div class="p-6 text-center text-xs font-mono text-ty-muted bg-ty-surface-low border border-ty-border rounded-xl col-span-full">
+                Cargando comisionistas...
+              </div>
+            </div>
+
+            <!-- Historial de Comisiones Generadas -->
+            <div class="bg-ty-surface-low border border-ty-border rounded-xl overflow-hidden shadow-sm">
+              <div class="p-4 border-b border-ty-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-white">Registro Detallado de Comisiones</h3>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="setAdminCommFilter('ALL')" data-comm-filter="ALL" class="admin-comm-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface-high text-ty-amber font-bold border border-ty-amber/40">Todas</button>
+                  <button type="button" onclick="setAdminCommFilter('PENDING')" data-comm-filter="PENDING" class="admin-comm-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface text-ty-muted border border-ty-border">Pendientes</button>
+                  <button type="button" onclick="setAdminCommFilter('PAID')" data-comm-filter="PAID" class="admin-comm-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface text-ty-muted border border-ty-border">Pagadas</button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs font-mono">
+                  <thead class="border-b border-ty-border text-ty-muted uppercase text-[10px]">
+                    <tr>
+                      <th class="p-3">Fecha</th>
+                      <th class="p-3">Comisionista</th>
+                      <th class="p-3">Comercio / Plan</th>
+                      <th class="p-3">Regla</th>
+                      <th class="p-3 text-right">Base</th>
+                      <th class="p-3 text-right">Comisión</th>
+                      <th class="p-3">Estado</th>
+                      <th class="p-3 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminCommissionsTableBody" class="divide-y divide-ty-border">
+                    <tr><td colspan="8" class="p-6 text-center text-ty-muted">Cargando historial de comisiones...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div><!-- /adminSubTabCommissions -->
         </section>
 
         <!-- Footer General: Confianza, Privacidad y Términos Legales -->
@@ -4394,17 +4624,93 @@
       </div>
 
       <!-- Selector de Vigencia a Acreditar -->
-      <div class="space-y-1.5">
-        <label class="text-[11px] font-mono text-ty-muted uppercase font-bold">Vigencia a Acreditar</label>
-        <select id="adminPlanModalDays"
-          class="w-full bg-ty-surface border border-ty-border rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-emerald-500 focus:ring-0">
-          <option value="30" selected>+30 días (1 Mes estándar)</option>
-          <option value="60">+60 días (2 Meses)</option>
-          <option value="90">+90 días (3 Meses)</option>
-          <option value="180">+180 días (6 Meses)</option>
-          <option value="365">+365 días (1 Año)</option>
-          <option value="0">Solo cambiar plan (conservar días actuales)</option>
-        </select>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-mono text-ty-muted uppercase font-bold">Vigencia a Acreditar</label>
+          <select id="adminPlanModalDays" onchange="onAdminPlanFieldsChanged('days')"
+            class="w-full bg-ty-surface border border-ty-border rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-emerald-500 focus:ring-0">
+            <option value="30" selected>+30 días (Mensual)</option>
+            <option value="60">+60 días (2 Meses)</option>
+            <option value="90">+90 días (3 Meses)</option>
+            <option value="180">+180 días (6 Meses)</option>
+            <option value="365">+365 días (Plan Anual)</option>
+            <option value="0">Solo cambiar plan (sin cobro)</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-mono text-ty-muted uppercase font-bold">Canal de Venta</label>
+          <select id="adminPlanAcquisitionChannel" onchange="onAdminPlanFieldsChanged('channel')"
+            class="w-full bg-ty-surface border border-ty-border rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-emerald-500 focus:ring-0">
+            <option value="directo">Directo (MurSat)</option>
+            <option value="comisionista">Comisionista / Vendedor</option>
+            <option value="meta_ads">Publicidad Meta Ads</option>
+            <option value="tiktok_ads">TikTok / Reels Orgánico</option>
+            <option value="referido">Referido</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Atribución de Comisionista & Registro Contable -->
+      <div class="p-3.5 rounded-xl bg-ty-surface border border-ty-border space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2 cursor-pointer text-xs font-mono font-bold text-white">
+            <input type="checkbox" id="adminPlanRecordFinance" checked onchange="toggleAdminPlanFinanceSection()"
+              class="rounded border-ty-border bg-ty-surface-low text-emerald-500 focus:ring-0" />
+            <span>💰 Registrar pago en Contabilidad</span>
+          </label>
+          <span class="text-[10px] font-mono text-ty-muted">70% / 30% mensual</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Comisionista asignado (opcional)</label>
+          <select id="adminPlanSalesAgentId" onchange="onAdminPlanFieldsChanged('agent')"
+            class="w-full bg-ty-surface-low border border-ty-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:border-emerald-500 focus:ring-0">
+            <option value="">Ninguno (Venta directa sin comisión)</option>
+          </select>
+        </div>
+
+        <div id="adminPlanFinanceFields" class="space-y-2.5">
+          <div class="grid grid-cols-3 gap-2">
+            <div class="space-y-1">
+              <label class="text-[10px] font-mono text-ty-muted uppercase">Lista ($)</label>
+              <input type="number" min="0" step="100" id="adminPlanListPrice" oninput="onAdminPlanFieldsChanged('price')"
+                class="w-full bg-ty-surface-low border border-ty-border rounded-lg px-2 py-1.5 text-xs font-mono text-white" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-[10px] font-mono text-ty-muted uppercase">Descuento ($)</label>
+              <input type="number" min="0" step="100" id="adminPlanDiscount" value="0" oninput="onAdminPlanFieldsChanged('discount')"
+                class="w-full bg-ty-surface-low border border-ty-border rounded-lg px-2 py-1.5 text-xs font-mono text-ty-amber" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-[10px] font-mono text-ty-muted uppercase">Recibido ($)</label>
+              <input type="number" min="0" step="100" id="adminPlanNetReceived" oninput="onAdminPlanFieldsChanged('net')"
+                class="w-full bg-ty-surface-low border border-ty-border rounded-lg px-2 py-1.5 text-xs font-mono text-ty-emerald font-bold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <label class="text-[10px] font-mono text-ty-muted uppercase">Medio de Pago</label>
+              <select id="adminPlanPaymentMethod"
+                class="w-full bg-ty-surface-low border border-ty-border rounded-lg px-2 py-1.5 text-xs font-mono text-white">
+                <option value="nequi">Nequi</option>
+                <option value="bancolombia">Bancolombia</option>
+                <option value="daviplata">DaviPlata</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="text-[10px] font-mono text-ty-muted uppercase">Fecha del Pago</label>
+              <input type="date" id="adminPlanPaymentDate"
+                class="w-full bg-ty-surface-low border border-ty-border rounded-lg px-2 py-1.5 text-xs font-mono text-white" />
+            </div>
+          </div>
+
+          <div id="adminPlanCommissionPreview" class="p-2 rounded-lg bg-ty-surface-low border border-ty-border text-[11px] font-mono text-ty-muted">
+            Venta directa: 100% del ingreso neto va a caja.
+          </div>
+        </div>
       </div>
 
       <!-- Botones de Acción -->
@@ -4417,6 +4723,229 @@
           class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold font-mono text-xs uppercase transition-all shadow-sm">
           ✓ Guardar y Activar
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR INGRESO / EGRESO MANUAL (CONTABILIDAD SUPER-ADMIN) -->
+  <div id="adminLedgerModal"
+    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-ty-surface-low border border-ty-border rounded-2xl max-w-md w-full p-6 space-y-4 relative shadow-2xl my-auto">
+      <button onclick="closeAdminLedgerModal()"
+        class="absolute top-4 right-4 text-ty-muted hover:text-white p-1 rounded-lg bg-ty-surface">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <div>
+        <h3 class="text-sm font-bold text-white" id="adminLedgerModalTitle">Registrar Movimiento Contable</h3>
+        <p class="text-xs text-ty-muted mt-0.5">Registra gastos de publicidad, IA, Meta WhatsApp o ingresos directos (incluye fechas anteriores).</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Tipo</label>
+          <select id="adminLedgerType" onchange="updateAdminLedgerCategoryOptions()"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white">
+            <option value="EXPENSE">Egreso / Gasto</option>
+            <option value="INCOME">Ingreso</option>
+          </select>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Fecha</label>
+          <input type="date" id="adminLedgerDate"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white" />
+        </div>
+      </div>
+
+      <div class="space-y-1">
+        <label class="text-[10px] font-mono text-ty-muted uppercase">Categoría</label>
+        <select id="adminLedgerCategory"
+          class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white"></select>
+      </div>
+
+      <div class="space-y-1">
+        <label class="text-[10px] font-mono text-ty-muted uppercase">Descripción</label>
+        <input type="text" id="adminLedgerDesc" placeholder="Ej: Pauta Meta Ads Reels / Factura Meta WhatsApp"
+          class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Valor Neto (COP)</label>
+          <input type="number" min="0" step="100" id="adminLedgerAmount" placeholder="50000"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white font-bold" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Medio / Cuenta</label>
+          <select id="adminLedgerMethod"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white">
+            <option value="nequi">Nequi</option>
+            <option value="bancolombia">Bancolombia</option>
+            <option value="tarjeta">Tarjeta / Crédito</option>
+            <option value="daviplata">DaviPlata</option>
+            <option value="efectivo">Efectivo</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1">
+        <label class="text-[10px] font-mono text-ty-muted uppercase">Comercio relacionado (opcional)</label>
+        <select id="adminLedgerMerchantId"
+          class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white">
+          <option value="">Ninguno (Gasto/Ingreso general)</option>
+        </select>
+      </div>
+
+      <div class="space-y-1">
+        <label class="text-[10px] font-mono text-ty-muted uppercase">Notas adicionales (opcional)</label>
+        <input type="text" id="adminLedgerNotes" placeholder="Comprobante, campaña o detalle"
+          class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+      </div>
+
+      <div class="flex items-center gap-2 pt-2">
+        <button onclick="closeAdminLedgerModal()"
+          class="flex-1 py-2 rounded-xl bg-ty-surface border border-ty-border text-xs font-mono text-ty-muted hover:text-white transition-all">Cancelar</button>
+        <button onclick="saveAdminLedgerModal()" id="adminLedgerSaveBtn"
+          class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold font-mono text-xs uppercase transition-all">Guardar Movimiento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREAR / EDITAR COMISIONISTA (SUPER-ADMIN) -->
+  <div id="adminAgentModal"
+    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-ty-surface-low border border-ty-amber/40 rounded-2xl max-w-md w-full p-6 space-y-4 relative shadow-2xl my-auto">
+      <button onclick="closeAdminAgentModal()"
+        class="absolute top-4 right-4 text-ty-muted hover:text-white p-1 rounded-lg bg-ty-surface">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <div>
+        <h3 class="text-sm font-bold text-white" id="adminAgentModalTitle">Nuevo Comisionista</h3>
+        <p class="text-xs text-ty-muted mt-0.5">Asigna vendedores para calcular automáticamente el 70% (1er pago) y 30% (2do pago).</p>
+      </div>
+
+      <input type="hidden" id="adminAgentId" />
+      <div class="space-y-2.5">
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Nombre Completo</label>
+          <input type="text" id="adminAgentName" placeholder="Ej: Carlos Pérez"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label class="text-[10px] font-mono text-ty-muted uppercase">WhatsApp / Teléfono</label>
+            <input type="tel" id="adminAgentPhone" placeholder="+573001112233"
+              class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[10px] font-mono text-ty-muted uppercase">Estado</label>
+            <select id="adminAgentStatus"
+              class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white">
+              <option value="ACTIVE">Activo</option>
+              <option value="INACTIVE">Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Cuenta de Pago (Nequi / Bancolombia)</label>
+          <input type="text" id="adminAgentPayoutAccount" placeholder="Nequi 300 111 2233"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label class="text-[10px] font-mono text-ty-muted uppercase">% 1er Pago Mensual</label>
+            <input type="number" min="0" max="100" step="0.5" id="adminAgentRate1" value="70"
+              class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[10px] font-mono text-ty-muted uppercase">% 2do Pago Mensual</label>
+            <input type="number" min="0" max="100" step="0.5" id="adminAgentRate2" value="30"
+              class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 pt-2">
+        <button onclick="closeAdminAgentModal()"
+          class="flex-1 py-2 rounded-xl bg-ty-surface border border-ty-border text-xs font-mono text-ty-muted hover:text-white transition-all">Cancelar</button>
+        <button onclick="saveAdminAgentModal()" id="adminAgentSaveBtn"
+          class="flex-1 py-2 rounded-xl bg-ty-amber hover:brightness-110 text-black font-bold font-mono text-xs uppercase transition-all">Guardar Comisionista</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR COMISIÓN MANUAL (PLAN ANUAL O ESPECIAL) -->
+  <div id="adminManualCommissionModal"
+    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-ty-surface-low border border-ty-cyan/40 rounded-2xl max-w-md w-full p-6 space-y-4 relative shadow-2xl my-auto">
+      <button onclick="closeAdminManualCommissionModal()"
+        class="absolute top-4 right-4 text-ty-muted hover:text-white p-1 rounded-lg bg-ty-surface">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <div>
+        <h3 class="text-sm font-bold text-white">Comisión Manual (Plan Anual / Bono)</h3>
+        <p class="text-xs text-ty-muted mt-0.5">Para planes anuales o acuerdos especiales donde defines el monto de comisión manualmente.</p>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Comisionista</label>
+          <select id="adminManualCommAgentId"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white"></select>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Comercio</label>
+          <select id="adminManualCommMerchantId"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label class="text-[10px] font-mono text-ty-muted uppercase">Tipo</label>
+            <select id="adminManualCommType"
+              class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white">
+              <option value="MANUAL_ANNUAL">Plan Anual</option>
+              <option value="MANUAL_CUSTOM">Especial / Bono</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[10px] font-mono text-ty-muted uppercase">Fecha</label>
+            <input type="date" id="adminManualCommDate"
+              class="w-full bg-ty-surface border border-ty-border rounded-lg px-2.5 py-2 text-xs font-mono text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label class="text-[10px] font-mono text-ty-muted uppercase">Valor Venta (Base $)</label>
+            <input type="number" min="0" step="100" id="adminManualCommBase" value="499000"
+              class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[10px] font-mono text-ty-muted uppercase">Comisión a Pagar ($)</label>
+            <input type="number" min="0" step="100" id="adminManualCommAmount" placeholder="100000"
+              class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-ty-amber font-bold" />
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[10px] font-mono text-ty-muted uppercase">Notas</label>
+          <input type="text" id="adminManualCommNotes" placeholder="Ej: Comisión pactada plan anual Negocio"
+            class="w-full bg-ty-surface border border-ty-border rounded-lg px-3 py-2 text-xs font-mono text-white" />
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 pt-2">
+        <button onclick="closeAdminManualCommissionModal()"
+          class="flex-1 py-2 rounded-xl bg-ty-surface border border-ty-border text-xs font-mono text-ty-muted hover:text-white transition-all">Cancelar</button>
+        <button onclick="saveAdminManualCommission()" id="adminManualCommSaveBtn"
+          class="flex-1 py-2 rounded-xl bg-ty-cyan hover:brightness-110 text-black font-bold font-mono text-xs uppercase transition-all">Guardar Comisión</button>
       </div>
     </div>
   </div>
@@ -9579,6 +10108,9 @@
             referenceCode: ref,
             planId: targetPlanId,
             days: 30,
+            recordFinance: true,
+            receivedAmountCop: Number(amount) || undefined,
+            paymentMethod: "nequi",
           }),
         });
 
@@ -10548,6 +11080,26 @@
     let adminCurrentFilter = "ALL";
     let adminEditingMerchantId = null;
 
+    // Estado Módulo Contable & Comisionistas (Super-Admin)
+    let adminActiveSubTab = "merchants";
+    let adminFinanceAgents = [];
+    let adminFinanceLedger = [];
+    let adminFinanceCommissions = [];
+    let adminFinanceSummary = null;
+    let adminFinanceMetaEstimate = { monthAlertsCount: 0, estimatedUnitCostCop: 37, estimatedCostCop: 0 };
+    let adminLedgerFilterType = "ALL";
+    let adminCommFilterStatus = "ALL";
+    let adminFinancePeriodInit = false;
+
+    function getColombiaTodayStr() {
+      const d = new Date(Date.now() - 5 * 3600000);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function formatCop(value) {
+      return `$${Math.round(Number(value || 0)).toLocaleString("es-CO")}`;
+    }
+
     async function loadAdminMerchants(showToastFeedback = false) {
       if (!isSuperAdmin() || !currentSession?.access_token) return;
 
@@ -10581,6 +11133,8 @@
         updateAdminMetrics();
         renderAdminMerchantsList();
         loadAdminPendingInvoices();
+        // Cargar directorio de comisionistas y contabilidad en segundo plano
+        loadAdminFinanceData(false);
 
         if (showToastFeedback) {
           showToast("Lista de comercios actualizada.");
@@ -10797,6 +11351,14 @@
               <span class="text-[10px] font-mono ${(m.monthlyAlertsUsed || 0) >= (m.monthlyAlertsQuota || 1500) ? 'text-ty-rose font-bold' : (m.monthlyAlertsUsed || 0) >= (m.monthlyAlertsQuota || 1500) * 0.8 ? 'text-ty-amber font-bold' : 'text-ty-muted'}" title="Alertas WhatsApp enviadas en el mes actual">
                 💬 ${(m.monthlyAlertsUsed || 0).toLocaleString("es-CO")} / ${(m.monthlyAlertsQuota || 1500).toLocaleString("es-CO")} alertas
               </span>
+              ${(() => {
+                const assignedAgent = m.salesAgentId ? adminFinanceAgents.find(a => a.id === m.salesAgentId) : null;
+                if (assignedAgent) {
+                  return `<span class="text-[10px] font-mono text-ty-amber bg-ty-amber/10 border border-ty-amber/30 px-1.5 py-0.5 rounded">🤝 ${escapeHtml(assignedAgent.name)}</span>`;
+                }
+                const ch = m.acquisitionChannel && m.acquisitionChannel !== 'directo' ? m.acquisitionChannel : '';
+                return ch ? `<span class="text-[10px] font-mono text-ty-muted">📣 ${escapeHtml(ch)}</span>` : '';
+              })()}
             </div>
 
             <!-- Vigencia -->
@@ -11064,23 +11626,173 @@
         const radio = card.querySelector('input[name="adminPlanSelect"]');
         card.classList.toggle('is-selected', Boolean(radio && radio.checked));
       });
+      if (typeof onAdminPlanFieldsChanged === 'function') {
+        onAdminPlanFieldsChanged('plan');
+      }
+    }
+
+    function getOfficialPlanPriceCopClient(planId, days) {
+      const pricesMonthly = { emprendedor: 29900, negocio: 49900, pro: 89900 };
+      const pricesAnnual = { emprendedor: 299000, negocio: 499000, pro: 899000 };
+      const p = (planId || "emprendedor").toLowerCase();
+      if (days <= 0) return 0;
+      if (days >= 365) return pricesAnnual[p] || 299000;
+      const months = Math.max(1, Math.round(days / 30));
+      return (pricesMonthly[p] || 29900) * months;
+    }
+
+    function populateAdminAgentSelectOptions(selectEl, includeNone = true, selectedValue = "") {
+      if (!selectEl) return;
+      const opts = [];
+      if (includeNone) {
+        opts.push(`<option value="">Ninguno (Venta directa sin comisión)</option>`);
+      }
+      adminFinanceAgents
+        .filter((a) => a.status === "ACTIVE" || a.id === selectedValue)
+        .forEach((a) => {
+          opts.push(`<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${a.firstPaymentRate}% / ${a.secondPaymentRate}%)</option>`);
+        });
+      selectEl.innerHTML = opts.join("");
+      if (selectedValue) selectEl.value = selectedValue;
+    }
+
+    function populateAdminMerchantSelectOptions(selectEl, includeNone = true) {
+      if (!selectEl) return;
+      const opts = includeNone ? [`<option value="">Ninguno (Gasto/Ingreso general)</option>`] : [];
+      adminMerchants.forEach((m) => {
+        opts.push(`<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`);
+      });
+      selectEl.innerHTML = opts.join("");
+    }
+
+    function toggleAdminPlanFinanceSection() {
+      const checked = Boolean(document.getElementById("adminPlanRecordFinance")?.checked);
+      const box = document.getElementById("adminPlanFinanceFields");
+      if (box) box.classList.toggle("hidden", !checked);
+      updateAdminPlanCommissionPreview();
+    }
+
+    function onAdminPlanFieldsChanged(source) {
+      const selectedRadio = document.querySelector('input[name="adminPlanSelect"]:checked');
+      const targetPlan = selectedRadio ? selectedRadio.value : "emprendedor";
+      const daysVal = parseInt(document.getElementById("adminPlanModalDays")?.value || "30", 10);
+
+      const recordChk = document.getElementById("adminPlanRecordFinance");
+      const listEl = document.getElementById("adminPlanListPrice");
+      const discEl = document.getElementById("adminPlanDiscount");
+      const netEl = document.getElementById("adminPlanNetReceived");
+      const channelEl = document.getElementById("adminPlanAcquisitionChannel");
+      const agentEl = document.getElementById("adminPlanSalesAgentId");
+
+      if (source === "days" && recordChk) {
+        recordChk.checked = daysVal > 0;
+        toggleAdminPlanFinanceSection();
+      }
+
+      if (source === "agent" && agentEl && channelEl) {
+        if (agentEl.value) {
+          channelEl.value = "comisionista";
+        } else if (channelEl.value === "comisionista") {
+          channelEl.value = "directo";
+        }
+      }
+
+      if ((source === "plan" || source === "days") && listEl && discEl && netEl) {
+        const official = getOfficialPlanPriceCopClient(targetPlan, daysVal);
+        listEl.value = String(official);
+        const disc = Math.max(0, Number(discEl.value || 0));
+        netEl.value = String(Math.max(0, official - disc));
+      } else if ((source === "price" || source === "discount") && listEl && discEl && netEl) {
+        const listP = Math.max(0, Number(listEl.value || 0));
+        const disc = Math.max(0, Number(discEl.value || 0));
+        netEl.value = String(Math.max(0, listP - disc));
+      } else if (source === "net" && listEl && discEl && netEl) {
+        const listP = Math.max(0, Number(listEl.value || 0));
+        const netP = Math.max(0, Number(netEl.value || 0));
+        discEl.value = String(Math.max(0, listP - netP));
+      }
+
+      updateAdminPlanCommissionPreview();
+    }
+
+    function updateAdminPlanCommissionPreview() {
+      const previewEl = document.getElementById("adminPlanCommissionPreview");
+      if (!previewEl) return;
+
+      const recordChecked = Boolean(document.getElementById("adminPlanRecordFinance")?.checked);
+      const daysVal = parseInt(document.getElementById("adminPlanModalDays")?.value || "30", 10);
+      const agentId = document.getElementById("adminPlanSalesAgentId")?.value || "";
+      const netVal = Math.max(0, Number(document.getElementById("adminPlanNetReceived")?.value || 0));
+
+      if (!recordChecked || daysVal === 0) {
+        previewEl.textContent = "Solo se actualizará el plan/atribución (sin registro contable de dinero).";
+        return;
+      }
+
+      if (!agentId) {
+        previewEl.innerHTML = `Venta directa: <strong class="text-ty-emerald">${formatCop(netVal)}</strong> netos ingresan a caja (0% comisión).`;
+        return;
+      }
+
+      const agent = adminFinanceAgents.find((a) => a.id === agentId);
+      if (daysVal >= 365) {
+        previewEl.innerHTML = `Plan Anual con <strong class="text-ty-amber">${escapeHtml(agent?.name || "vendedor")}</strong>: registra la comisión anual manualmente en la pestaña Comisionistas.`;
+        return;
+      }
+
+      const priorCount = adminFinanceCommissions.filter(
+        (c) =>
+          c.merchantId === adminEditingPlanMerchantId &&
+          c.commissionType === "AUTO_MONTHLY" &&
+          c.status !== "CANCELLED",
+      ).length;
+
+      if (priorCount === 0) {
+        const rate = Number(agent?.firstPaymentRate ?? 70);
+        const commAmt = Math.round((netVal * rate) / 100);
+        previewEl.innerHTML = `1.er pago mensual · Comisión automática <strong class="text-ty-amber">${rate}% = ${formatCop(commAmt)}</strong> para ${escapeHtml(agent?.name || "vendedor")}.`;
+      } else if (priorCount === 1) {
+        const rate = Number(agent?.secondPaymentRate ?? 30);
+        const commAmt = Math.round((netVal * rate) / 100);
+        previewEl.innerHTML = `2.do pago mensual · Comisión final <strong class="text-ty-cyan">${rate}% = ${formatCop(commAmt)}</strong> para ${escapeHtml(agent?.name || "vendedor")}.`;
+      } else {
+        previewEl.innerHTML = `Pago #${priorCount + 1}: el comercio ya completó el ciclo 70%/30% (0% comisión adicional).`;
+      }
     }
 
     function openAdminPlanModal(merchantId, name, currentPlanId) {
       adminEditingPlanMerchantId = merchantId;
-      const safePlan = (currentPlanId || "emprendedor").toLowerCase();
+      const merchantObj = adminMerchants.find((m) => m.id === merchantId);
+      const safePlan = (currentPlanId || merchantObj?.planId || "emprendedor").toLowerCase();
 
       const titleEl = document.getElementById("adminPlanModalStoreName");
       if (titleEl) titleEl.textContent = name || "Comercio";
+
+      const selectDays = document.getElementById("adminPlanModalDays");
+      if (selectDays) selectDays.value = "30";
+
+      const recordChk = document.getElementById("adminPlanRecordFinance");
+      if (recordChk) recordChk.checked = true;
+
+      const discEl = document.getElementById("adminPlanDiscount");
+      if (discEl) discEl.value = "0";
+
+      const dateEl = document.getElementById("adminPlanPaymentDate");
+      if (dateEl) dateEl.value = getColombiaTodayStr();
+
+      const channelEl = document.getElementById("adminPlanAcquisitionChannel");
+      if (channelEl) channelEl.value = merchantObj?.acquisitionChannel || "directo";
+
+      const agentEl = document.getElementById("adminPlanSalesAgentId");
+      populateAdminAgentSelectOptions(agentEl, true, merchantObj?.salesAgentId || "");
 
       const radios = document.querySelectorAll('input[name="adminPlanSelect"]');
       radios.forEach((r) => {
         r.checked = (r.value === safePlan);
       });
       updateAdminPlanSelectionUI();
-
-      const selectDays = document.getElementById("adminPlanModalDays");
-      if (selectDays) selectDays.value = "30";
+      toggleAdminPlanFinanceSection();
+      onAdminPlanFieldsChanged("plan");
 
       const modal = document.getElementById("adminPlanModal");
       if (modal) modal.classList.remove("hidden");
@@ -11098,6 +11810,16 @@
       const selectedRadio = document.querySelector('input[name="adminPlanSelect"]:checked');
       const targetPlan = selectedRadio ? selectedRadio.value : "emprendedor";
       const daysVal = parseInt(document.getElementById("adminPlanModalDays")?.value || "30", 10);
+      const recordFinance = Boolean(document.getElementById("adminPlanRecordFinance")?.checked);
+      const salesAgentId = document.getElementById("adminPlanSalesAgentId")?.value || null;
+      const acquisitionChannel =
+        document.getElementById("adminPlanAcquisitionChannel")?.value ||
+        (salesAgentId ? "comisionista" : "directo");
+      const listPriceCop = Math.max(0, Number(document.getElementById("adminPlanListPrice")?.value || 0));
+      const discountCop = Math.max(0, Number(document.getElementById("adminPlanDiscount")?.value || 0));
+      const receivedAmountCop = Math.max(0, Number(document.getElementById("adminPlanNetReceived")?.value || 0));
+      const paymentMethod = document.getElementById("adminPlanPaymentMethod")?.value || "nequi";
+      const paymentDate = document.getElementById("adminPlanPaymentDate")?.value || getColombiaTodayStr();
 
       const saveBtn = document.getElementById("adminPlanModalSaveBtn");
       if (saveBtn) {
@@ -11110,19 +11832,667 @@
           await executeAdminAction(adminEditingPlanMerchantId, "CHANGE_PLAN", {
             planId: targetPlan,
           }, true);
+          await executeAdminAction(adminEditingPlanMerchantId, "ASSIGN_MERCHANT_ATTRIBUTION", {
+            salesAgentId,
+            acquisitionChannel,
+          }, true);
         } else {
           await executeAdminAction(adminEditingPlanMerchantId, "EXTEND_30_DAYS", {
             planId: targetPlan,
             days: daysVal,
+            billingCycle: daysVal >= 365 ? "annual" : "monthly",
+            recordFinance,
+            listPriceCop,
+            discountCop,
+            receivedAmountCop,
+            commissionBaseCop: receivedAmountCop,
+            paymentMethod,
+            paymentDate,
+            salesAgentId,
+            acquisitionChannel,
           }, true);
         }
         closeAdminPlanModal();
+        loadAdminFinanceData(false);
       } finally {
         if (saveBtn) {
           saveBtn.disabled = false;
           saveBtn.textContent = "✓ Guardar y Activar";
         }
       }
+    }
+
+    // =========================================================================
+    // CONTABILIDAD, INGRESOS, EGRESOS Y COMISIONISTAS (SUPER-ADMIN)
+    // =========================================================================
+    function switchAdminSubTab(subTab) {
+      adminActiveSubTab = subTab;
+      document.querySelectorAll("#adminSubTabs .admin-subtab-btn").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-admin-subtab") === subTab);
+      });
+
+      document.getElementById("adminSubTabMerchants")?.classList.toggle("hidden", subTab !== "merchants");
+      document.getElementById("adminSubTabAccounting")?.classList.toggle("hidden", subTab !== "accounting");
+      document.getElementById("adminSubTabCommissions")?.classList.toggle("hidden", subTab !== "commissions");
+
+      if (subTab === "accounting" || subTab === "commissions") {
+        if (!adminFinancePeriodInit) {
+          setAdminFinancePeriodPreset("month", false);
+          adminFinancePeriodInit = true;
+        }
+        loadAdminFinanceData(false);
+      }
+    }
+
+    function refreshActiveAdminView(showFeedback = true) {
+      if (adminActiveSubTab === "merchants") {
+        loadAdminMerchants(showFeedback);
+      } else {
+        loadAdminFinanceData(showFeedback);
+      }
+    }
+
+    function setAdminFinancePeriodPreset(preset, reload = true) {
+      const fromEl = document.getElementById("finFromDate");
+      const toEl = document.getElementById("finToDate");
+      const today = getColombiaTodayStr();
+      const [yearStr, monthStr] = today.split("-");
+      const year = Number(yearStr);
+      const month = Number(monthStr);
+
+      let fromVal = "";
+      let toVal = "";
+      if (preset === "month") {
+        fromVal = `${yearStr}-${monthStr}-01`;
+        toVal = today;
+      } else if (preset === "prev_month") {
+        const prevMonth = month === 1 ? 12 : month - 1;
+        const prevYear = month === 1 ? year - 1 : year;
+        const lastDay = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate();
+        const pmStr = String(prevMonth).padStart(2, "0");
+        fromVal = `${prevYear}-${pmStr}-01`;
+        toVal = `${prevYear}-${pmStr}-${String(lastDay).padStart(2, "0")}`;
+      }
+
+      if (fromEl) fromEl.value = fromVal;
+      if (toEl) toEl.value = toVal;
+
+      document.querySelectorAll(".fin-period-btn").forEach((b) => {
+        const active = b.getAttribute("data-fin-period") === preset;
+        b.className = active
+          ? "fin-period-btn px-2.5 py-1.5 rounded-lg text-xs font-mono bg-ty-emerald text-black font-bold"
+          : "fin-period-btn px-2.5 py-1.5 rounded-lg text-xs font-mono bg-ty-surface border border-ty-border text-ty-muted hover:text-white";
+      });
+
+      if (reload) loadAdminFinanceData(false);
+    }
+
+    function onAdminFinanceDateChange() {
+      document.querySelectorAll(".fin-period-btn").forEach((b) => {
+        b.className = "fin-period-btn px-2.5 py-1.5 rounded-lg text-xs font-mono bg-ty-surface border border-ty-border text-ty-muted hover:text-white";
+      });
+      loadAdminFinanceData(false);
+    }
+
+    async function loadAdminFinanceData(showToastFeedback = false) {
+      if (!isSuperAdmin() || !currentSession?.access_token) return;
+      const refreshIcon = document.getElementById("adminRefreshIcon");
+      if (showToastFeedback && refreshIcon) refreshIcon.classList.add("animate-spin");
+
+      try {
+        const fromDate = document.getElementById("finFromDate")?.value || "";
+        const toDate = document.getElementById("finToDate")?.value || "";
+        const qs = new URLSearchParams({ resource: "finance" });
+        if (fromDate) qs.set("fromDate", fromDate);
+        if (toDate) qs.set("toDate", toDate);
+
+        const res = await fetch(`/api/v1/admin/subscriptions?${qs.toString()}`, {
+          method: "GET",
+          headers: { Authorization: `Bearer ${currentSession.access_token}` },
+        });
+        if (!res.ok) return;
+
+        const data = await res.json();
+        if (Array.isArray(data.merchants)) {
+          adminMerchants = data.merchants;
+          renderAdminMerchantsList();
+        }
+        adminFinanceAgents = data.agents || [];
+        adminFinanceLedger = data.ledger || [];
+        adminFinanceCommissions = data.commissions || [];
+        adminFinanceSummary = data.summary || null;
+        adminFinanceMetaEstimate = data.metaEstimate || adminFinanceMetaEstimate;
+
+        renderAdminFinanceDashboard();
+        renderAdminAgentsAndCommissions();
+
+        if (showToastFeedback) showToast("Contabilidad y comisiones actualizadas.");
+      } catch (err) {
+        console.warn("Error cargando datos financieros:", err);
+      } finally {
+        if (refreshIcon) refreshIcon.classList.remove("animate-spin");
+      }
+    }
+
+    function getFinanceCategoryLabel(cat) {
+      const labels = {
+        subscription_monthly: "Suscripción Mensual",
+        subscription_annual: "Suscripción Anual",
+        addon: "Add-on / Adicional",
+        other_income: "Otro Ingreso",
+        marketing_meta_ads: "Publicidad Meta Ads",
+        marketing_tiktok_ads: "Publicidad TikTok Ads",
+        marketing_tools_ai: "Herramientas IA / Marketing",
+        commission_payout: "Pago Comisionista",
+        meta_whatsapp_cost: "Factura Meta WhatsApp API",
+        infrastructure: "Infraestructura (Vercel/DB/Dom)",
+        other_expense: "Otro Gasto",
+      };
+      return labels[cat] || cat || "Movimiento";
+    }
+
+    function setAdminLedgerTypeFilter(typeFilter) {
+      adminLedgerFilterType = typeFilter;
+      document.querySelectorAll(".admin-ledger-filter-btn").forEach((btn) => {
+        const isActive = btn.getAttribute("data-ledger-filter") === typeFilter;
+        btn.className = isActive
+          ? "admin-ledger-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface-high text-ty-amber font-bold border border-ty-amber/40"
+          : "admin-ledger-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface text-ty-muted border border-ty-border";
+      });
+      renderAdminFinanceDashboard();
+    }
+
+    function renderAdminFinanceDashboard() {
+      const s = adminFinanceSummary || {
+        totalIncomeCop: 0,
+        totalDiscountsCop: 0,
+        totalExpensesCop: 0,
+        marketingExpensesCop: 0,
+        metaWhatsappExpensesCop: 0,
+        pendingCommissionsTotalCop: 0,
+        commissionsPaidCop: 0,
+        netCashProfitCop: 0,
+        netAfterPendingCommissionsCop: 0,
+        expenseCount: 0,
+        expensesByCategory: {},
+      };
+
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      setTxt("finMetaMonthAlerts", (adminFinanceMetaEstimate.monthAlertsCount || 0).toLocaleString("es-CO"));
+      setTxt("finMetaEstimatedCost", `${formatCop(adminFinanceMetaEstimate.estimatedCostCop)} COP`);
+
+      setTxt("finKpiIncome", formatCop(s.totalIncomeCop));
+      setTxt("finKpiDiscounts", `Descuentos otorgados: ${formatCop(s.totalDiscountsCop)}`);
+      setTxt("finKpiExpenses", formatCop(s.totalExpensesCop));
+      setTxt("finKpiExpensesCount", `${s.expenseCount || 0} movimientos de egreso`);
+      setTxt("finKpiMarketing", formatCop(s.marketingExpensesCop));
+      setTxt("finKpiMetaCost", `Meta WA pagado: ${formatCop(s.metaWhatsappExpensesCop)}`);
+      setTxt("finKpiPendingComm", formatCop(s.pendingCommissionsTotalCop));
+      setTxt("finKpiPaidComm", `Pagadas período: ${formatCop(s.commissionsPaidCop)}`);
+      setTxt("finKpiNetCash", formatCop(s.netCashProfitCop));
+      setTxt("finKpiNetAfterComm", `Post-pendientes: ${formatCop(s.netAfterPendingCommissionsCop)}`);
+
+      const netCashEl = document.getElementById("finKpiNetCash");
+      if (netCashEl) {
+        netCashEl.className = `text-xl font-bold font-mono ${s.netCashProfitCop >= 0 ? "text-ty-emerald" : "text-ty-rose"}`;
+      }
+
+      const breakdownEl = document.getElementById("finCategoryBreakdown");
+      if (breakdownEl) {
+        const entries = Object.entries(s.expensesByCategory || {}).filter(([, amt]) => Number(amt) > 0);
+        if (entries.length === 0) {
+          breakdownEl.innerHTML = `<span class="text-ty-muted">Sin egresos registrados en el período.</span>`;
+        } else {
+          breakdownEl.innerHTML = entries
+            .sort((a, b) => b[1] - a[1])
+            .map(([cat, amt]) => `<span class="px-2.5 py-1 rounded-lg bg-ty-surface border border-ty-border text-white">${escapeHtml(getFinanceCategoryLabel(cat))}: <strong class="text-ty-rose">${formatCop(amt)}</strong></span>`)
+            .join("");
+        }
+      }
+
+      const tbody = document.getElementById("adminLedgerTableBody");
+      if (!tbody) return;
+      const rows = adminFinanceLedger.filter(
+        (e) => adminLedgerFilterType === "ALL" || e.entryType === adminLedgerFilterType,
+      );
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-ty-muted">No hay movimientos contables en este filtro o período.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((e) => {
+        const isInc = e.entryType === "INCOME";
+        const merchantName = e.merchantId ? (adminMerchants.find((m) => m.id === e.merchantId)?.name || "") : "";
+        const agentName = e.salesAgentId ? (adminFinanceAgents.find((a) => a.id === e.salesAgentId)?.name || "") : "";
+        const metaLine = [
+          merchantName ? `🏪 ${escapeHtml(merchantName)}` : "",
+          agentName ? `🤝 ${escapeHtml(agentName)}` : "",
+          e.paymentMethod ? `💳 ${escapeHtml(e.paymentMethod)}` : "",
+        ].filter(Boolean).join(" · ");
+
+        return `
+          <tr class="hover:bg-ty-surface/40 transition-colors">
+            <td class="p-3 whitespace-nowrap text-ty-muted">${escapeHtml(e.entryDate)}</td>
+            <td class="p-3">
+              <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${isInc ? "bg-ty-emerald/15 text-ty-emerald" : "bg-ty-rose/15 text-ty-rose"}">
+                ${isInc ? "INGRESO" : "EGRESO"}
+              </span>
+              <div class="text-[11px] text-white mt-0.5">${escapeHtml(getFinanceCategoryLabel(e.category))}</div>
+            </td>
+            <td class="p-3">
+              <div class="text-white font-bold">${escapeHtml(e.description)}</div>
+              ${metaLine ? `<div class="text-[10px] text-ty-muted mt-0.5">${metaLine}</div>` : ""}
+              ${e.notes ? `<div class="text-[10px] text-ty-muted italic">${escapeHtml(e.notes)}</div>` : ""}
+            </td>
+            <td class="p-3 text-right whitespace-nowrap text-ty-muted">
+              ${isInc && (e.discountCop > 0 || e.listPriceCop > e.amountCop)
+                ? `<div>Lista: ${formatCop(e.listPriceCop)}</div><div class="text-ty-amber">Dto: -${formatCop(e.discountCop)}</div>`
+                : `<span>—</span>`}
+            </td>
+            <td class="p-3 text-right whitespace-nowrap font-bold ${isInc ? "text-ty-emerald" : "text-ty-rose"}">
+              ${isInc ? "+" : "-"}${formatCop(e.amountCop)}
+            </td>
+            <td class="p-3 text-right">
+              <button type="button" onclick="deleteAdminLedgerEntry('${escapeJsString(e.id)}')" class="px-2 py-1 rounded bg-ty-surface border border-ty-border hover:border-ty-rose text-[10px] text-ty-muted hover:text-ty-rose transition-all">
+                Eliminar
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function setAdminCommFilter(statusFilter) {
+      adminCommFilterStatus = statusFilter;
+      document.querySelectorAll(".admin-comm-filter-btn").forEach((btn) => {
+        const isActive = btn.getAttribute("data-comm-filter") === statusFilter;
+        btn.className = isActive
+          ? "admin-comm-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface-high text-ty-amber font-bold border border-ty-amber/40"
+          : "admin-comm-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-ty-surface text-ty-muted border border-ty-border";
+      });
+      renderAdminAgentsAndCommissions();
+    }
+
+    function renderAdminAgentsAndCommissions() {
+      const pendingAllCount = adminFinanceCommissions.filter((c) => c.status === "PENDING").length;
+      const badgeEl = document.getElementById("adminCommPendingBadge");
+      if (badgeEl) {
+        badgeEl.textContent = String(pendingAllCount);
+        badgeEl.classList.toggle("hidden", pendingAllCount === 0);
+      }
+
+      const cardsEl = document.getElementById("adminAgentsCards");
+      const summaries = adminFinanceSummary?.agentsSummary || [];
+      if (cardsEl) {
+        if (summaries.length === 0) {
+          cardsEl.innerHTML = `<div class="p-6 text-center text-xs font-mono text-ty-muted bg-ty-surface-low border border-ty-border rounded-xl col-span-full">Aún no hay comisionistas creados. Pulsa "+ Nuevo Comisionista" para agregar uno.</div>`;
+        } else {
+          cardsEl.innerHTML = summaries.map((a) => `
+            <div class="p-4 bg-ty-surface-low border ${a.pendingCop > 0 ? "border-ty-amber/40" : "border-ty-border"} rounded-xl space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-bold text-white text-sm">${escapeHtml(a.name)}</div>
+                  <div class="text-[11px] font-mono text-ty-muted">${escapeHtml(a.payoutAccount || a.phone || "Sin cuenta registrada")}</div>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold ${a.status === "ACTIVE" ? "bg-ty-emerald/15 text-ty-emerald" : "bg-ty-surface text-ty-muted"}">
+                  ${a.firstPaymentRate}% / ${a.secondPaymentRate}%
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center bg-ty-surface p-2.5 rounded-lg border border-ty-border text-[11px] font-mono">
+                <div>
+                  <div class="text-ty-muted text-[10px]">Comercios</div>
+                  <div class="text-white font-bold">${a.assignedMerchantsCount}</div>
+                </div>
+                <div>
+                  <div class="text-ty-muted text-[10px]">Pendiente</div>
+                  <div class="text-ty-amber font-bold">${formatCop(a.pendingCop)}</div>
+                </div>
+                <div>
+                  <div class="text-ty-muted text-[10px]">Pagado</div>
+                  <div class="text-ty-emerald font-bold">${formatCop(a.paidCop)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="openAdminAgentModal('${escapeJsString(a.agentId)}')" class="px-2.5 py-1.5 rounded-lg bg-ty-surface border border-ty-border hover:text-white text-xs font-mono text-ty-muted transition-all">
+                  Editar
+                </button>
+                ${a.pendingCop > 0 ? `
+                  <button type="button" onclick="settleAgentCommissions('${escapeJsString(a.agentId)}', '${escapeJsString(a.name)}', ${a.pendingCop})" class="flex-1 py-1.5 px-2.5 rounded-lg bg-ty-amber hover:brightness-110 text-black font-bold text-xs font-mono transition-all">
+                    💸 Liquidar ${formatCop(a.pendingCop)}
+                  </button>
+                ` : `
+                  <span class="flex-1 text-right text-[11px] font-mono text-ty-muted">Al día ✓</span>
+                `}
+              </div>
+            </div>
+          `).join("");
+        }
+      }
+
+      const tbody = document.getElementById("adminCommissionsTableBody");
+      if (!tbody) return;
+      const rows = adminFinanceCommissions.filter(
+        (c) => adminCommFilterStatus === "ALL" || c.status === adminCommFilterStatus,
+      );
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-ty-muted">No hay comisiones registradas con este filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((c) => {
+        const agentName = adminFinanceAgents.find((a) => a.id === c.salesAgentId)?.name || "Comisionista";
+        const merchantName = adminMerchants.find((m) => m.id === c.merchantId)?.name || c.merchantId.slice(0, 8);
+        const ruleBadge =
+          c.commissionType === "MANUAL_ANNUAL"
+            ? "Anual Manual"
+            : c.commissionType === "MANUAL_CUSTOM"
+              ? "Manual / Bono"
+              : `Pago #${c.paymentNumber} (${c.ratePct}%)`;
+        const statusHtml =
+          c.status === "PAID"
+            ? `<span class="px-2 py-0.5 rounded bg-ty-emerald/15 text-ty-emerald text-[10px] font-bold">PAGADA</span>`
+            : c.status === "CANCELLED"
+              ? `<span class="px-2 py-0.5 rounded bg-ty-surface text-ty-muted text-[10px]">ANULADA</span>`
+              : `<span class="px-2 py-0.5 rounded bg-ty-amber/15 text-ty-amber text-[10px] font-bold">PENDIENTE</span>`;
+
+        return `
+          <tr class="hover:bg-ty-surface/40 transition-colors">
+            <td class="p-3 whitespace-nowrap text-ty-muted">${escapeHtml(c.earnedDate)}</td>
+            <td class="p-3 font-bold text-white">${escapeHtml(agentName)}</td>
+            <td class="p-3">
+              <div class="text-white">${escapeHtml(merchantName)}</div>
+              <div class="text-[10px] text-ty-muted">${escapeHtml(c.planId || "plan")}</div>
+            </td>
+            <td class="p-3 text-ty-cyan">${escapeHtml(ruleBadge)}</td>
+            <td class="p-3 text-right text-ty-muted">${formatCop(c.baseAmountCop)}</td>
+            <td class="p-3 text-right font-bold text-ty-amber">${formatCop(c.commissionAmountCop)}</td>
+            <td class="p-3">${statusHtml}</td>
+            <td class="p-3 text-right whitespace-nowrap space-x-1">
+              ${c.status === "PENDING" ? `
+                <button type="button" onclick="settleSingleCommission('${escapeJsString(c.id)}', ${c.commissionAmountCop})" class="px-2 py-1 rounded bg-ty-emerald/15 border border-ty-emerald/40 hover:bg-ty-emerald hover:text-black text-ty-emerald text-[10px] font-bold transition-all">Pagar</button>
+                <button type="button" onclick="cancelCommissionRecord('${escapeJsString(c.id)}')" class="px-2 py-1 rounded bg-ty-surface border border-ty-border hover:border-ty-rose text-ty-muted hover:text-ty-rose text-[10px] transition-all">Anular</button>
+              ` : `<span class="text-[10px] text-ty-muted">—</span>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function callAdminFinancePost(payload) {
+      if (!currentSession?.access_token) throw new Error("Sesión expirada.");
+      const res = await fetch("/api/v1/admin/subscriptions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${currentSession.access_token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || "Error ejecutando operación financiera.");
+      }
+      return data;
+    }
+
+    function updateAdminLedgerCategoryOptions(preselectCategory = "") {
+      const typeVal = document.getElementById("adminLedgerType")?.value || "EXPENSE";
+      const catEl = document.getElementById("adminLedgerCategory");
+      if (!catEl) return;
+      const expenseCats = [
+        ["marketing_meta_ads", "Publicidad Meta Ads (Facebook/IG)"],
+        ["marketing_tiktok_ads", "Publicidad TikTok Ads"],
+        ["marketing_tools_ai", "Herramientas IA / Marketing / Edición"],
+        ["meta_whatsapp_cost", "Factura Meta Cloud API (WhatsApp)"],
+        ["infrastructure", "Infraestructura (Vercel / Supabase / Dominio)"],
+        ["other_expense", "Otro Gasto Operativo"],
+      ];
+      const incomeCats = [
+        ["subscription_monthly", "Suscripción Mensual"],
+        ["subscription_annual", "Suscripción Anual"],
+        ["addon", "Add-on (Alertas / Cajero extra)"],
+        ["other_income", "Otro Ingreso"],
+      ];
+      const list = typeVal === "INCOME" ? incomeCats : expenseCats;
+      catEl.innerHTML = list.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
+      if (preselectCategory) catEl.value = preselectCategory;
+    }
+
+    function openAdminLedgerModal(type = "EXPENSE", preselectCategory = "", prefillDesc = "") {
+      const typeEl = document.getElementById("adminLedgerType");
+      if (typeEl) typeEl.value = type;
+      updateAdminLedgerCategoryOptions(preselectCategory);
+
+      const dateEl = document.getElementById("adminLedgerDate");
+      if (dateEl) dateEl.value = getColombiaTodayStr();
+
+      const descEl = document.getElementById("adminLedgerDesc");
+      if (descEl) descEl.value = prefillDesc || "";
+
+      const amtEl = document.getElementById("adminLedgerAmount");
+      if (amtEl) amtEl.value = "";
+
+      const notesEl = document.getElementById("adminLedgerNotes");
+      if (notesEl) notesEl.value = "";
+
+      populateAdminMerchantSelectOptions(document.getElementById("adminLedgerMerchantId"), true);
+      document.getElementById("adminLedgerModal")?.classList.remove("hidden");
+    }
+
+    function closeAdminLedgerModal() {
+      document.getElementById("adminLedgerModal")?.classList.add("hidden");
+    }
+
+    async function saveAdminLedgerModal() {
+      const btn = document.getElementById("adminLedgerSaveBtn");
+      const payload = {
+        action: "CREATE_LEDGER_ENTRY",
+        entryType: document.getElementById("adminLedgerType")?.value || "EXPENSE",
+        entryDate: document.getElementById("adminLedgerDate")?.value || getColombiaTodayStr(),
+        category: document.getElementById("adminLedgerCategory")?.value || "other_expense",
+        description: document.getElementById("adminLedgerDesc")?.value || "",
+        amountCop: Number(document.getElementById("adminLedgerAmount")?.value || 0),
+        paymentMethod: document.getElementById("adminLedgerMethod")?.value || "nequi",
+        merchantId: document.getElementById("adminLedgerMerchantId")?.value || null,
+        notes: document.getElementById("adminLedgerNotes")?.value || "",
+      };
+      if (!payload.description.trim()) {
+        showToast("Escribe una descripción del movimiento.", true);
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
+      try {
+        const res = await callAdminFinancePost(payload);
+        showToast(res.message);
+        closeAdminLedgerModal();
+        await loadAdminFinanceData(false);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Guardar Movimiento"; }
+      }
+    }
+
+    async function deleteAdminLedgerEntry(entryId) {
+      if (!confirm("¿Eliminar este movimiento contable del historial?")) return;
+      try {
+        const res = await callAdminFinancePost({ action: "DELETE_LEDGER_ENTRY", entryId });
+        showToast(res.message);
+        await loadAdminFinanceData(false);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function openAdminAgentModal(agentId = "") {
+      const existing = agentId ? adminFinanceAgents.find((a) => a.id === agentId) : null;
+      document.getElementById("adminAgentId").value = existing?.id || "";
+      document.getElementById("adminAgentModalTitle").textContent = existing ? "Editar Comisionista" : "Nuevo Comisionista";
+      document.getElementById("adminAgentName").value = existing?.name || "";
+      document.getElementById("adminAgentPhone").value = existing?.phone || "";
+      document.getElementById("adminAgentPayoutAccount").value = existing?.payoutAccount || "";
+      document.getElementById("adminAgentRate1").value = String(existing?.firstPaymentRate ?? 70);
+      document.getElementById("adminAgentRate2").value = String(existing?.secondPaymentRate ?? 30);
+      document.getElementById("adminAgentStatus").value = existing?.status || "ACTIVE";
+      document.getElementById("adminAgentModal")?.classList.remove("hidden");
+    }
+
+    function closeAdminAgentModal() {
+      document.getElementById("adminAgentModal")?.classList.add("hidden");
+    }
+
+    async function saveAdminAgentModal() {
+      const btn = document.getElementById("adminAgentSaveBtn");
+      const id = document.getElementById("adminAgentId")?.value || undefined;
+      const name = document.getElementById("adminAgentName")?.value || "";
+      if (!name.trim()) {
+        showToast("El nombre del comisionista es obligatorio.", true);
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
+      try {
+        const res = await callAdminFinancePost({
+          action: "UPSERT_SALES_AGENT",
+          id,
+          name,
+          phone: document.getElementById("adminAgentPhone")?.value || null,
+          payoutAccount: document.getElementById("adminAgentPayoutAccount")?.value || null,
+          firstPaymentRate: Number(document.getElementById("adminAgentRate1")?.value || 70),
+          secondPaymentRate: Number(document.getElementById("adminAgentRate2")?.value || 30),
+          status: document.getElementById("adminAgentStatus")?.value || "ACTIVE",
+        });
+        showToast(res.message);
+        closeAdminAgentModal();
+        await loadAdminFinanceData(false);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Guardar Comisionista"; }
+      }
+    }
+
+    function openAdminManualCommissionModal() {
+      if (adminFinanceAgents.length === 0) {
+        showToast("Primero crea al menos un comisionista.", true);
+        return;
+      }
+      populateAdminAgentSelectOptions(document.getElementById("adminManualCommAgentId"), false);
+      populateAdminMerchantSelectOptions(document.getElementById("adminManualCommMerchantId"), false);
+      document.getElementById("adminManualCommDate").value = getColombiaTodayStr();
+      document.getElementById("adminManualCommAmount").value = "";
+      document.getElementById("adminManualCommNotes").value = "";
+      document.getElementById("adminManualCommissionModal")?.classList.remove("hidden");
+    }
+
+    function closeAdminManualCommissionModal() {
+      document.getElementById("adminManualCommissionModal")?.classList.add("hidden");
+    }
+
+    async function saveAdminManualCommission() {
+      const btn = document.getElementById("adminManualCommSaveBtn");
+      const payload = {
+        action: "CREATE_MANUAL_COMMISSION",
+        salesAgentId: document.getElementById("adminManualCommAgentId")?.value || "",
+        merchantId: document.getElementById("adminManualCommMerchantId")?.value || "",
+        commissionType: document.getElementById("adminManualCommType")?.value || "MANUAL_ANNUAL",
+        earnedDate: document.getElementById("adminManualCommDate")?.value || getColombiaTodayStr(),
+        baseAmountCop: Number(document.getElementById("adminManualCommBase")?.value || 0),
+        commissionAmountCop: Number(document.getElementById("adminManualCommAmount")?.value || 0),
+        notes: document.getElementById("adminManualCommNotes")?.value || "",
+      };
+      if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
+      try {
+        const res = await callAdminFinancePost(payload);
+        showToast(res.message);
+        closeAdminManualCommissionModal();
+        await loadAdminFinanceData(false);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Guardar Comisión"; }
+      }
+    }
+
+    async function settleAgentCommissions(salesAgentId, agentName, totalCop) {
+      if (!confirm(`¿Liquidar todas las comisiones pendientes de ${agentName} por ${formatCop(totalCop)} COP y registrar el egreso en Contabilidad?`)) return;
+      try {
+        const res = await callAdminFinancePost({
+          action: "SETTLE_COMMISSION",
+          salesAgentId,
+          paymentMethod: "nequi",
+          settlementDate: getColombiaTodayStr(),
+        });
+        showToast(res.message);
+        await loadAdminFinanceData(false);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function settleSingleCommission(commissionId, amountCop) {
+      if (!confirm(`¿Marcar esta comisión por ${formatCop(amountCop)} COP como PAGADA y descontarla en Egresos?`)) return;
+      try {
+        const res = await callAdminFinancePost({
+          action: "SETTLE_COMMISSION",
+          commissionIds: [commissionId],
+          paymentMethod: "nequi",
+          settlementDate: getColombiaTodayStr(),
+        });
+        showToast(res.message);
+        await loadAdminFinanceData(false);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function cancelCommissionRecord(commissionId) {
+      if (!confirm("¿Anular esta comisión pendiente?")) return;
+      try {
+        const res = await callAdminFinancePost({ action: "CANCEL_COMMISSION", commissionId });
+        showToast(res.message);
+        await loadAdminFinanceData(false);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function exportAdminLedgerCsv() {
+      if (!adminFinanceLedger || adminFinanceLedger.length === 0) {
+        showToast("No hay movimientos contables para exportar.", true);
+        return;
+      }
+      const headers = ["Fecha", "Tipo", "Categoria", "Descripcion", "PrecioListaCOP", "DescuentoCOP", "NetoCOP", "MedioPago", "Notas"];
+      const csvRows = [headers.join(";")];
+      adminFinanceLedger.forEach((e) => {
+        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        csvRows.push([
+          esc(e.entryDate),
+          esc(e.entryType === "INCOME" ? "INGRESO" : "EGRESO"),
+          esc(getFinanceCategoryLabel(e.category)),
+          esc(e.description),
+          e.listPriceCop || 0,
+          e.discountCop || 0,
+          e.entryType === "INCOME" ? e.amountCop : -Math.abs(e.amountCop),
+          esc(e.paymentMethod),
+          esc(e.notes || ""),
+        ].join(";"));
+      });
+      const blob = new Blob(["\uFEFF" + csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `contabilidad-transferya-${getColombiaTodayStr()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Archivo CSV contable descargado.");
     }
 
     function showToast(msg, isError = false) {

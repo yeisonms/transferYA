@@ -4,6 +4,12 @@ import {
   resolveSubscriptionEndsAt,
 } from '../../domain/routing/billing.js';
 import type { SubscriptionStatus } from '../../domain/routing/types.js';
+import {
+  getColombiaTodayDateString,
+  recordSubscriptionPaymentFinance,
+  resolveOfficialPlanPriceCop,
+} from './finance.js';
+import type { IAdminFinanceRepository } from './finance-types.js';
 import type {
   AdminDeviceRow,
   AdminMerchantRow,
@@ -11,6 +17,14 @@ import type {
   AdminSubscriptionActionPayload,
   IAdminSubscriptionsRepository,
 } from './types.js';
+
+function isFinanceRepository(repo: unknown): repo is IAdminFinanceRepository {
+  return (
+    Boolean(repo) &&
+    typeof (repo as IAdminFinanceRepository).createLedgerEntry === 'function' &&
+    typeof (repo as IAdminFinanceRepository).getAllSalesAgents === 'function'
+  );
+}
 
 const ONLINE_HEARTBEAT_THRESHOLD_MS = 300_000; // 5 minutos
 
@@ -94,6 +108,8 @@ function mapRowToSummary(
     monthlyAlertsUsed: Math.max(Number(row.monthly_alerts_used || 0), usageStats?.alertsUsed ?? 0),
     monthlyAlertsQuota: resolveMerchantMonthlyQuota(row),
     monthlyPaymentsNotified: usageStats?.paymentsNotified ?? 0,
+    acquisitionChannel: row.acquisition_channel || 'directo',
+    salesAgentId: row.sales_agent_id ?? null,
     createdAt: new Date(row.created_at).getTime(),
   };
 }
@@ -131,7 +147,20 @@ export async function applySubscriptionAction(
   repo: IAdminSubscriptionsRepository,
   payload: AdminSubscriptionActionPayload,
   nowMs: number = Date.now(),
-): Promise<{ summary: AdminMerchantSummary | null; message: string; deleted?: boolean }> {
+): Promise<{
+  summary: AdminMerchantSummary | null;
+  message: string;
+  deleted?: boolean;
+  financeResult?: {
+    ledgerEntryId: string;
+    receivedAmountCop: number;
+    discountCop: number;
+    commissionCreatedAmountCop: number | null;
+    commissionRatePct: number | null;
+    commissionPaymentNumber: number | null;
+    requiresManualAnnualCommission: boolean;
+  };
+}> {
   if (!payload.merchantId) {
     throw new Error('merchantId es obligatorio.');
   }
@@ -242,6 +271,16 @@ export async function applySubscriptionAction(
       break;
     }
 
+    case 'ASSIGN_MERCHANT_ATTRIBUTION': {
+      const channel = (payload.acquisitionChannel || (payload.salesAgentId ? 'comisionista' : 'directo')).trim();
+      updates.acquisition_channel = channel;
+      updates.sales_agent_id = payload.salesAgentId || null;
+      message = payload.salesAgentId
+        ? `Atribución actualizada (canal: ${channel}, comisionista asignado).`
+        : `Atribución actualizada (canal: ${channel}, sin comisionista).`;
+      break;
+    }
+
     case 'APPROVE_INVOICE': {
       const days = payload.days ?? 30;
       const targetPlanId = payload.planId || merchant.plan_id || 'emprendedor';
@@ -295,9 +334,97 @@ export async function applySubscriptionAction(
     }
   }
 
+  if (
+    (payload.action === 'EXTEND_30_DAYS' || payload.action === 'APPROVE_INVOICE') &&
+    (payload.salesAgentId !== undefined || payload.acquisitionChannel !== undefined)
+  ) {
+    if (payload.salesAgentId !== undefined) {
+      updates.sales_agent_id = payload.salesAgentId || null;
+    }
+    if (payload.acquisitionChannel !== undefined) {
+      updates.acquisition_channel =
+        payload.acquisitionChannel || (payload.salesAgentId ? 'comisionista' : 'directo');
+    }
+  }
+
   const updatedRow = await repo.updateMerchantSubscription(payload.merchantId, updates);
   if (!updatedRow) {
     throw new Error('No se pudo actualizar el comercio en Supabase.');
+  }
+
+  let financeResult:
+    | {
+        ledgerEntryId: string;
+        receivedAmountCop: number;
+        discountCop: number;
+        commissionCreatedAmountCop: number | null;
+        commissionRatePct: number | null;
+        commissionPaymentNumber: number | null;
+        requiresManualAnnualCommission: boolean;
+      }
+    | undefined;
+
+  if (
+    (payload.action === 'EXTEND_30_DAYS' || payload.action === 'APPROVE_INVOICE') &&
+    payload.recordFinance &&
+    isFinanceRepository(repo)
+  ) {
+    const days = payload.days ?? 30;
+    const targetPlanId = payload.planId || updatedRow.plan_id || merchant.plan_id || 'emprendedor';
+    const billingCycle: 'monthly' | 'annual' | 'addon' =
+      payload.billingCycle || (days >= 365 ? 'annual' : 'monthly');
+    const officialPrice = resolveOfficialPlanPriceCop(targetPlanId, billingCycle === 'annual' ? 'annual' : 'monthly', days);
+    const listPriceCop =
+      payload.listPriceCop !== undefined && payload.listPriceCop >= 0
+        ? Math.round(payload.listPriceCop)
+        : officialPrice;
+    const receivedAmountCop =
+      payload.receivedAmountCop !== undefined && payload.receivedAmountCop >= 0
+        ? Math.round(payload.receivedAmountCop)
+        : Math.max(0, listPriceCop - Math.round(payload.discountCop ?? 0));
+    const discountCop =
+      payload.discountCop !== undefined && payload.discountCop >= 0
+        ? Math.round(payload.discountCop)
+        : Math.max(0, listPriceCop - receivedAmountCop);
+    const effectiveAgentId =
+      payload.salesAgentId !== undefined
+        ? payload.salesAgentId
+        : (updatedRow.sales_agent_id ?? merchant.sales_agent_id ?? null);
+
+    const recorded = await recordSubscriptionPaymentFinance(repo, {
+      merchantId: updatedRow.id,
+      merchantName: updatedRow.name,
+      planId: targetPlanId,
+      billingCycle,
+      listPriceCop,
+      discountCop,
+      receivedAmountCop,
+      commissionBaseCop: payload.commissionBaseCop,
+      paymentMethod: payload.paymentMethod || 'nequi',
+      entryDate: payload.paymentDate || getColombiaTodayDateString(nowMs),
+      invoiceReference: payload.referenceCode || null,
+      salesAgentId: effectiveAgentId,
+      notes: payload.financeNotes || null,
+      nowMs,
+    });
+
+    financeResult = {
+      ledgerEntryId: recorded.ledgerEntry.id,
+      receivedAmountCop: recorded.ledgerEntry.amountCop,
+      discountCop: recorded.ledgerEntry.discountCop,
+      commissionCreatedAmountCop: recorded.commissionCreated?.commissionAmountCop ?? null,
+      commissionRatePct: recorded.commissionCreated?.ratePct ?? null,
+      commissionPaymentNumber: recorded.commissionCreated?.paymentNumber ?? null,
+      requiresManualAnnualCommission: recorded.requiresManualAnnualCommission,
+    };
+
+    if (recorded.commissionCreated) {
+      message += ` Contabilidad: +$${receivedAmountCop.toLocaleString('es-CO')} (Comisión #${recorded.commissionCreated.paymentNumber} ${recorded.commissionCreated.ratePct}%: $${recorded.commissionCreated.commissionAmountCop.toLocaleString('es-CO')}).`;
+    } else if (recorded.requiresManualAnnualCommission) {
+      message += ` Contabilidad: +$${receivedAmountCop.toLocaleString('es-CO')} (Plan Anual: registra la comisión manual en la pestaña Comisionistas).`;
+    } else {
+      message += ` Contabilidad: +$${receivedAmountCop.toLocaleString('es-CO')} registrado.`;
+    }
   }
 
   const allDevices = await repo.getAllDevices();
@@ -310,5 +437,5 @@ export async function applySubscriptionAction(
   }
   const summary = mapRowToSummary(updatedRow, allDevices, nowMs, usageStats);
 
-  return { summary, message };
+  return { summary, message, ...(financeResult ? { financeResult } : {}) };
 }

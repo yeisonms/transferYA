@@ -294,6 +294,49 @@ export class BillingReconciliationService {
       });
     }
 
+    // 7.1 Registro contable automático y cálculo de comisión 70%/30% (no bloqueante)
+    try {
+      const repoAny = this.repository as any;
+      if (
+        typeof repoAny.createLedgerEntry === 'function' &&
+        typeof repoAny.getAllSalesAgents === 'function' &&
+        typeof repoAny.getMerchantById === 'function'
+      ) {
+        const { recordSubscriptionPaymentFinance, resolveOfficialPlanPriceCop } = await import(
+          '../admin/finance.js'
+        );
+        const fullMerchant = await repoAny.getMerchantById(matchedMerchant.id);
+        const resolvedPlanId = targetPlanId || fullMerchant?.plan_id || 'emprendedor';
+        const billingCycle: 'monthly' | 'annual' | 'addon' =
+          itemType === 'addon_alerts' || itemType === 'addon_cashier'
+            ? 'addon'
+            : daysToAdd >= 365
+              ? 'annual'
+              : 'monthly';
+        const listPriceCop =
+          billingCycle === 'addon'
+            ? receipt.amount
+            : resolveOfficialPlanPriceCop(resolvedPlanId, billingCycle, daysToAdd);
+
+        await recordSubscriptionPaymentFinance(repoAny, {
+          merchantId: matchedMerchant.id,
+          merchantName: matchedMerchant.name,
+          planId: resolvedPlanId,
+          billingCycle,
+          listPriceCop,
+          discountCop: Math.max(0, listPriceCop - receipt.amount),
+          receivedAmountCop: receipt.amount,
+          paymentMethod: 'nequi_auto',
+          invoiceReference: finalInvoice.reference_code,
+          salesAgentId: fullMerchant?.sales_agent_id ?? null,
+          notes: `Cobro automático Dogfooding (${strategy})`,
+          nowMs: now,
+        });
+      }
+    } catch (financeErr) {
+      console.warn('Advertencia registrando contabilidad Dogfooding (no bloqueante):', financeErr);
+    }
+
     // 8. Despacho de WhatsApp de Confirmación al Dueño
     let whatsappSent = false;
     let whatsappMessageId: string | undefined;

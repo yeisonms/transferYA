@@ -8,6 +8,7 @@ export type AdminSubscriptionAction =
   | 'UPDATE_BILLING_PHONE'
   | 'APPROVE_INVOICE'
   | 'CHANGE_PLAN'
+  | 'ASSIGN_MERCHANT_ATTRIBUTION'
   | 'DELETE_MERCHANT';
 
 export interface AdminSubscriptionActionPayload {
@@ -18,6 +19,18 @@ export interface AdminSubscriptionActionPayload {
   billingPhone?: string;
   referenceCode?: string;
   invoiceId?: string;
+  // Atribución comercial y registro contable opcional al aprobar o extender plan
+  salesAgentId?: string | null;
+  acquisitionChannel?: string;
+  recordFinance?: boolean;
+  billingCycle?: 'monthly' | 'annual' | 'addon';
+  listPriceCop?: number;
+  discountCop?: number;
+  receivedAmountCop?: number;
+  commissionBaseCop?: number;
+  paymentMethod?: string;
+  paymentDate?: string;
+  financeNotes?: string;
 }
 
 export interface AdminMerchantSummary {
@@ -38,6 +51,8 @@ export interface AdminMerchantSummary {
   monthlyAlertsUsed: number;
   monthlyAlertsQuota: number;
   monthlyPaymentsNotified: number;
+  acquisitionChannel: string;
+  salesAgentId: string | null;
   createdAt: number;
 }
 
@@ -54,6 +69,8 @@ export interface AdminMerchantRow {
   monthly_alerts_used?: number | null;
   monthly_alerts_cap?: number | null;
   extra_alerts_quota?: number | null;
+  acquisition_channel?: string | null;
+  sales_agent_id?: string | null;
   created_at: string;
   updated_at?: string;
 }
@@ -79,6 +96,8 @@ export interface IAdminSubscriptionsRepository {
       status?: string;
       billing_phone?: string;
       plan_id?: string;
+      acquisition_channel?: string | null;
+      sales_agent_id?: string | null;
       updated_at?: string;
     },
   ): Promise<AdminMerchantRow | null>;

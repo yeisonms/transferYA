@@ -1,6 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { requireSuperAdminSession } from '../../../src/backend/admin/auth.js';
 import {
+  getAdminFinanceSnapshot,
+  handleAdminFinanceAction,
+  isAdminFinanceGlobalAction,
+} from '../../../src/backend/admin/finance.js';
+import {
   applySubscriptionAction,
   listAdminMerchants,
 } from '../../../src/backend/admin/subscriptions.js';
@@ -53,6 +58,32 @@ export default async function handler(
 
   try {
     if (req.method === 'GET') {
+      const reqUrl = new URL(req.url || '/', 'http://localhost');
+      const resource = reqUrl.searchParams.get('resource');
+
+      if (resource === 'finance') {
+        const fromDate = reqUrl.searchParams.get('fromDate') || undefined;
+        const toDate = reqUrl.searchParams.get('toDate') || undefined;
+        const [merchants, snapshot] = await Promise.all([
+          listAdminMerchants(repo),
+          getAdminFinanceSnapshot(repo, { fromDate, toDate }),
+        ]);
+
+        res.statusCode = 200;
+        res.end(
+          JSON.stringify({
+            success: true,
+            adminUser: {
+              id: authResult.user.id,
+              email: authResult.user.email,
+            },
+            merchants,
+            ...snapshot,
+          }),
+        );
+        return;
+      }
+
       const merchants = await listAdminMerchants(repo);
       res.statusCode = 200;
       res.end(
@@ -74,7 +105,21 @@ export default async function handler(
       chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
     }
     const rawBody = Buffer.concat(chunks).toString('utf-8');
-    const payload = (rawBody ? JSON.parse(rawBody) : {}) as AdminSubscriptionActionPayload;
+    const payload = (rawBody ? JSON.parse(rawBody) : {}) as AdminSubscriptionActionPayload &
+      Record<string, any>;
+
+    if (isAdminFinanceGlobalAction(payload?.action)) {
+      const finResult = await handleAdminFinanceAction(repo, payload);
+      res.statusCode = 200;
+      res.end(
+        JSON.stringify({
+          success: true,
+          message: finResult.message,
+          data: finResult.data,
+        }),
+      );
+      return;
+    }
 
     if (!payload.merchantId || !payload.action) {
       res.statusCode = 400;
@@ -88,7 +133,7 @@ export default async function handler(
       return;
     }
 
-    const { summary, message, deleted } = await applySubscriptionAction(repo, payload);
+    const { summary, message, deleted, financeResult } = await applySubscriptionAction(repo, payload);
 
     res.statusCode = 200;
     res.end(
@@ -98,6 +143,7 @@ export default async function handler(
         deleted: Boolean(deleted),
         merchantId: payload.merchantId,
         message,
+        financeResult: financeResult ?? null,
       }),
     );
   } catch (error: any) {
