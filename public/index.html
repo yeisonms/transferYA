@@ -737,25 +737,93 @@
       color: #FFFFFF !important;
     }
 
+    /* Selector de Filtro de Billeteras (Todas / Nequi / Daviplata) en Modo Claro y Oscuro */
+    html.dark #walletFilterGroup {
+      background-color: #0D1520;
+      border-color: #1E293B;
+    }
+    html.dark #walletFilterGroup .wallet-pill {
+      color: #94A3B8;
+      background-color: transparent;
+      font-weight: 500;
+    }
+    html.dark #walletFilterGroup .wallet-pill:not(.is-active):hover {
+      color: #FFFFFF;
+    }
+    html.dark #walletFilterGroup .wallet-pill.is-active {
+      background-color: #233044;
+      color: #FFFFFF;
+      font-weight: 700;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+    }
+    html.dark #walletFilterGroup .wallet-pill.is-active[data-wallet="NEQUI"] {
+      color: #FF2E93;
+    }
+    html.dark #walletFilterGroup .wallet-pill.is-active[data-wallet="DAVIPLATA"] {
+      color: #F87171;
+    }
+
+    html:not(.dark) #walletFilterGroup {
+      background-color: #F1F5F9 !important;
+      border-color: #CBD5E1 !important;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill {
+      color: #475569 !important;
+      background-color: transparent !important;
+      font-weight: 500;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill[data-wallet="ALL"]:not(.is-active):hover {
+      color: #0F172A !important;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill[data-wallet="NEQUI"]:not(.is-active):hover {
+      color: #C80075 !important;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill[data-wallet="DAVIPLATA"]:not(.is-active):hover {
+      color: #DC2626 !important;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill.is-active {
+      font-weight: 700 !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14) !important;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill.is-active[data-wallet="ALL"] {
+      background-color: #0F172A !important;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill.is-active[data-wallet="NEQUI"] {
+      background-color: #DA0081 !important;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill.is-active[data-wallet="DAVIPLATA"] {
+      background-color: #DC2626 !important;
+    }
+    html:not(.dark) main .period-pill:not(.bg-ty-emerald):hover,
+    html:not(.dark) main #auditModeBtn:hover {
+      color: #0F172A !important;
+      border-color: #94A3B8 !important;
+    }
+
     /* Tabs de Vinculación en Pairing Modal */
-    html:not(.dark) #pairingModal .grid.grid-cols-2 {
+    html:not(.dark) #pairingModal .grid.grid-cols-2,
+    html:not(.dark) #pairingModal .grid.grid-cols-3 {
       background-color: #F1F5F9 !important;
       border-color: #CBD5E1 !important;
     }
     html:not(.dark) #pairingTabSamePhone.bg-ty-surface-highest,
-    html:not(.dark) #pairingTabQr.bg-ty-surface-highest {
+    html:not(.dark) #pairingTabQr.bg-ty-surface-highest,
+    html:not(.dark) #pairingTabIphone.bg-ty-surface-highest {
       background-color: #FFFFFF !important;
       color: #0F172A !important;
       border: 1px solid #CBD5E1 !important;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
     }
     html:not(.dark) #pairingTabSamePhone:not(.bg-ty-surface-highest),
-    html:not(.dark) #pairingTabQr:not(.bg-ty-surface-highest) {
+    html:not(.dark) #pairingTabQr:not(.bg-ty-surface-highest),
+    html:not(.dark) #pairingTabIphone:not(.bg-ty-surface-highest) {
       color: #475569 !important;
       background-color: transparent !important;
     }
     html:not(.dark) #pairingTabSamePhone:not(.bg-ty-surface-highest):hover,
-    html:not(.dark) #pairingTabQr:not(.bg-ty-surface-highest):hover {
+    html:not(.dark) #pairingTabQr:not(.bg-ty-surface-highest):hover,
+    html:not(.dark) #pairingTabIphone:not(.bg-ty-surface-highest):hover {
       color: #0F172A !important;
     }
 
@@ -2516,14 +2584,14 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                  <div class="flex items-center gap-1 bg-slate-100 dark:bg-ty-surface-low p-1 rounded-lg border border-slate-200 dark:border-ty-border"
+                  <div id="walletFilterGroup" class="flex items-center gap-1 p-1 rounded-lg border"
                     role="group" aria-label="Filtro de billetera">
-                    <button onclick="setWalletFilter('ALL')" id="filter-wallet-ALL"
-                      class="wallet-pill px-2.5 py-1 rounded text-xs font-mono font-bold bg-slate-800 dark:bg-ty-surface-highest text-white transition-all">Todas</button>
-                    <button onclick="setWalletFilter('NEQUI')" id="filter-wallet-NEQUI"
-                      class="wallet-pill px-2.5 py-1 rounded text-xs font-mono text-slate-600 dark:text-ty-muted hover:text-ty-nequi transition-all">Nequi</button>
-                    <button onclick="setWalletFilter('DAVIPLATA')" id="filter-wallet-DAVIPLATA"
-                      class="wallet-pill px-2.5 py-1 rounded text-xs font-mono text-slate-600 dark:text-ty-muted hover:text-ty-daviplata transition-all">Daviplata</button>
+                    <button type="button" onclick="setWalletFilter('ALL')" id="filter-wallet-ALL" data-wallet="ALL" aria-pressed="true"
+                      class="wallet-pill is-active px-2.5 py-1 rounded text-xs font-mono transition-all">Todas</button>
+                    <button type="button" onclick="setWalletFilter('NEQUI')" id="filter-wallet-NEQUI" data-wallet="NEQUI" aria-pressed="false"
+                      class="wallet-pill px-2.5 py-1 rounded text-xs font-mono transition-all">Nequi</button>
+                    <button type="button" onclick="setWalletFilter('DAVIPLATA')" id="filter-wallet-DAVIPLATA" data-wallet="DAVIPLATA" aria-pressed="false"
+                      class="wallet-pill px-2.5 py-1 rounded text-xs font-mono transition-all">Daviplata</button>
                   </div>
 
                   <button onclick="toggleAuditMode()" id="auditModeBtn"
@@ -6905,13 +6973,10 @@
     function setWalletFilter(wallet) {
       filterState.wallet = wallet;
       document.querySelectorAll(".wallet-pill").forEach((btn) => {
-        btn.className = "wallet-pill px-2.5 py-1 rounded text-xs font-mono text-ty-muted hover:text-white transition-all";
+        const isCurrent = btn.id === "filter-wallet-" + wallet;
+        btn.classList.toggle("is-active", isCurrent);
+        btn.setAttribute("aria-pressed", isCurrent ? "true" : "false");
       });
-      const activeBtn = document.getElementById("filter-wallet-" + wallet);
-      if (activeBtn) {
-        const c = wallet === "NEQUI" ? "text-ty-nequi" : wallet === "DAVIPLATA" ? "text-ty-daviplata" : "text-white";
-        activeBtn.className = `wallet-pill px-2.5 py-1 rounded text-xs font-mono font-bold bg-ty-surface-highest ${c} transition-all`;
-      }
       applyFiltersAndRender();
     }
 
@@ -7318,7 +7383,7 @@
               </div>
             </td>
             <td class="py-3.5 px-4 font-mono text-xs text-ty-muted whitespace-nowrap hidden lg:table-cell">
-              ${tx.payment_reference ? `<span class="bg-black/30 border border-ty-border px-2 py-0.5 rounded text-[11px] text-slate-300 font-bold">${escapeHtml(tx.payment_reference)}</span>` : `<span class="text-ty-muted/60">—</span>`}
+              ${tx.payment_reference ? `<span class="bg-slate-200/80 dark:bg-black/30 border border-slate-300 dark:border-ty-border px-2 py-0.5 rounded text-[11px] text-slate-800 dark:text-slate-300 font-bold">${escapeHtml(tx.payment_reference)}</span>` : `<span class="text-ty-muted/60">—</span>`}
             </td>
             <td class="py-3.5 px-4 whitespace-nowrap">
               ${getStatusBadgeHtml(tx)}
