@@ -6,6 +6,7 @@ import { BillingReconciliationService } from '../../../src/backend/billing/recon
 import { getSupabaseRepository } from '../../../src/backend/supabase/client.js';
 import { WhatsAppCloudApiClient } from '../../../src/whatsapp/client.js';
 import { WebPushService } from '../../../src/backend/push/service.js';
+import { TrialNurtureService } from '../../../src/backend/billing/trial-nurture.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   res.setHeader('Content-Type', 'application/json');
@@ -69,6 +70,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             routingService,
             whatsappClient,
             billingReconciliationService,
+            trialNurtureService: new TrialNurtureService({
+              repository,
+              whatsappClient,
+            }),
             webPushService: new WebPushService(repository),
           });
 

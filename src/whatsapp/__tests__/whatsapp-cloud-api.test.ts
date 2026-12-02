@@ -422,6 +422,26 @@ describe('Cliente de Meta WhatsApp Cloud API para Plantillas de Utilidad (Ticket
       expect((lastCall?.[1] as any).text.body).toContain('te quedan 2 días');
       expect((lastCall?.[1] as any).text.body).toContain('$ 29.900');
     });
+
+    it('debe enviar recordatorio Día 6 comparando los 3 planes oficiales', async () => {
+      vi.spyOn(mockHttpClient, 'post')
+        .mockResolvedValueOnce({ status: 400, data: { error: { code: 132001 } } })
+        .mockResolvedValueOnce({ status: 400, data: { error: { code: 132001 } } })
+        .mockResolvedValueOnce({ status: 200, data: { messages: [{ id: 'wamid.DAY6_PLANS_1' }] } });
+
+      const result = await client.sendTrialReminder('+573113654315', {
+        storeName: 'Boutique Dama',
+        daysRemaining: 1,
+        minPriceCop: 29900,
+        step: 'DAY_6',
+      });
+
+      expect(result.success).toBe(true);
+      const lastCall = vi.mocked(mockHttpClient.post).mock.calls[2];
+      expect((lastCall?.[1] as any).text.body).toContain('Emprendedor');
+      expect((lastCall?.[1] as any).text.body).toContain('49.900');
+      expect((lastCall?.[1] as any).text.body).toContain('89.900');
+    });
   });
 });
 

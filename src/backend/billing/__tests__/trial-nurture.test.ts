@@ -19,7 +19,7 @@ class MockTrialNurtureRepository implements ITrialNurtureRepository {
 
   async recordTrialNoticeSent(
     merchantId: string,
-    noticeType: 'WELCOME' | 'DAY_5' | 'DAY_7',
+    noticeType: 'WELCOME' | 'DAY_5' | 'DAY_6' | 'DAY_7',
     timestampIso?: string,
   ): Promise<void> {
     this.recordedNotices.push({ merchantId, noticeType, timestampIso });
@@ -27,6 +27,7 @@ class MockTrialNurtureRepository implements ITrialNurtureRepository {
     if (current) {
       if (noticeType === 'WELCOME') current.trialWelcomeSentAt = Date.now();
       if (noticeType === 'DAY_5') current.trialDay5SentAt = Date.now();
+      if (noticeType === 'DAY_6') current.trialDay6SentAt = Date.now();
       if (noticeType === 'DAY_7') current.trialDay7SentAt = Date.now();
     }
   }
@@ -302,8 +303,83 @@ describe('TrialNurtureService — Acompañamiento, Bienvenida y Recordatorios de
 
       expect(summary.processed).toBe(3);
       expect(summary.sentDay5).toBe(1);
+      expect(summary.sentDay6).toBe(0);
       expect(summary.sentDay7).toBe(1);
       expect(mockWhatsappClient.sendTrialReminder).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('5. Touch Día 6 (Planes) y Disparo Manual Super-Admin', () => {
+    it('debe enviar mensaje de Planes en Día 6 cuando faltan entre 12h y 36h y ya recibió Día 5', async () => {
+      const endsAt = now + 24 * 3600_000; // Faltan exactamente 24 horas
+      const merchant: Merchant = {
+        id: 'm_day6_plans',
+        name: 'Ferretería El Constructor',
+        status: 'ACTIVE',
+        subscriptionStatus: 'TRIAL',
+        subscriptionEndsAt: endsAt,
+        billingPhone: '+573113654315',
+        trialWelcomeSentAt: now - 5 * 86_400_000,
+        trialDay5SentAt: now - 24 * 3600_000,
+        createdAt: now - 6 * 86_400_000,
+      };
+      repository.merchants.set(merchant.id, merchant);
+
+      const service = new TrialNurtureService({
+        repository,
+        whatsappClient: mockWhatsappClient,
+        nowProvider: () => now,
+      });
+
+      const result = await service.evaluateMerchantTrial(merchant);
+      expect(result.sent).toBe(true);
+      expect(result.step).toBe('DAY_6');
+      expect(mockWhatsappClient.sendTrialReminder).toHaveBeenCalledWith(
+        '+573113654315',
+        expect.objectContaining({
+          storeName: 'Ferretería El Constructor',
+          step: 'DAY_6',
+        }),
+      );
+      expect(merchant.trialDay6SentAt).toBeTruthy();
+
+      // Al pasar 15 horas (quedan 9h) debe enviar Día 7
+      const serviceDay7 = new TrialNurtureService({
+        repository,
+        whatsappClient: mockWhatsappClient,
+        nowProvider: () => now + 15 * 3600_000,
+      });
+      const resDay7 = await serviceDay7.evaluateMerchantTrial(merchant);
+      expect(resDay7.sent).toBe(true);
+      expect(resDay7.step).toBe('DAY_7');
+    });
+
+    it('permite a Super-Admin disparar o diagnosticar manualmente cualquier paso Trial', async () => {
+      const merchant: Merchant = {
+        id: 'm_manual_trial',
+        name: 'Café Aroma',
+        status: 'ACTIVE',
+        subscriptionStatus: 'TRIAL',
+        subscriptionEndsAt: now + 5 * 86_400_000,
+        billingPhone: '3113654315',
+        createdAt: now,
+      };
+      repository.merchants.set(merchant.id, merchant);
+
+      const service = new TrialNurtureService({
+        repository,
+        whatsappClient: mockWhatsappClient,
+        nowProvider: () => now,
+      });
+
+      const autoRes = await service.dispatchManualTrialNotice(merchant.id, 'AUTO');
+      expect(autoRes.sent).toBe(true);
+      expect(autoRes.step).toBe('WELCOME');
+      expect(autoRes.phone).toBe('+573113654315');
+
+      const day6Res = await service.dispatchManualTrialNotice(merchant.id, 'DAY_6');
+      expect(day6Res.sent).toBe(true);
+      expect(day6Res.step).toBe('DAY_6');
     });
   });
 });

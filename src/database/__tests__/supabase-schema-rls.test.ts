@@ -245,5 +245,19 @@ describe('Validación de Migraciones Supabase DDL y Políticas de Aislamiento RL
       expect(sql).toMatch(/NOTIFY\s+pgrst/i);
     });
   });
+
+  describe('10. Migración de Seguimiento Trial Día 6 (Planes)', () => {
+    it('debe agregar trial_day6_sent_at a merchants y recargar esquema PostgREST', () => {
+      const day6MigrationPath = resolve(
+        migrationsDir,
+        '20261201000002_trial_nurture_day6_plans.sql',
+      );
+      expect(existsSync(day6MigrationPath)).toBe(true);
+      const sql = readFileSync(day6MigrationPath, 'utf-8');
+
+      expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS\s+trial_day6_sent_at/i);
+      expect(sql).toMatch(/NOTIFY\s+pgrst/i);
+    });
+  });
 });
 

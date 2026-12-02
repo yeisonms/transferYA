@@ -6,13 +6,15 @@ import {
 import type { Merchant } from '../../domain/routing/types.js';
 import type { IWhatsAppCloudApiClient } from '../../whatsapp/types.js';
 
+export type TrialNoticeStep = 'WELCOME' | 'DAY_5' | 'DAY_6' | 'DAY_7';
+
 export interface ITrialNurtureRepository {
   findMerchantById?(merchantId: string): Promise<Merchant | null>;
   getMerchantById?(merchantId: string): Promise<any>;
   getTrialMerchants(): Promise<Merchant[]>;
   recordTrialNoticeSent(
     merchantId: string,
-    noticeType: 'WELCOME' | 'DAY_5' | 'DAY_7',
+    noticeType: TrialNoticeStep,
     timestampIso?: string,
   ): Promise<void>;
 }
@@ -28,8 +30,9 @@ export interface TrialNurtureDependencies {
  *
  * Flujo de acompañamiento comercial:
  * - Día 1: Mensaje de bienvenida y confirmación de que la caja está protegida.
- * - Día 5: Recordatorio preventivo suave (faltan 2 días para el corte).
- * - Día 7: Aviso de último día de prueba para asegurar renovación antes del fin de semana.
+ * - Día 5: Recordatorio preventivo suave (faltan ~2 días para el corte).
+ * - Día 6: Comparativa de planes (Emprendedor $29.900 / Negocio $49.900 / Pro $89.900).
+ * - Día 7: Aviso de último día de prueba para asegurar renovación antes del corte.
  * - Día 8+: Corte automático (Kill Switch) en orchestrator.ts al detectar cobros con suscripción vencida.
  */
 export class TrialNurtureService {
@@ -39,17 +42,28 @@ export class TrialNurtureService {
     this.nowProvider = deps.nowProvider ?? (() => Date.now());
   }
 
+  private async resolveMerchant(merchantId: string): Promise<any | null> {
+    if (this.deps.repository.findMerchantById) {
+      return this.deps.repository.findMerchantById(merchantId);
+    }
+    if (this.deps.repository.getMerchantById) {
+      return this.deps.repository.getMerchantById(merchantId);
+    }
+    return null;
+  }
+
   /**
-   * Envía mensaje de bienvenida al dueño al vincular su primera caja durante el Trial (Día 1).
+   * Envía mensaje de bienvenida al dueño al registrar WhatsApp o vincular su primera caja durante el Trial (Día 1).
    */
   async sendWelcomeIfEligible(merchantId: string): Promise<boolean> {
     try {
-      const merchant = this.deps.repository.findMerchantById
-        ? await this.deps.repository.findMerchantById(merchantId)
-        : (this.deps.repository.getMerchantById ? await this.deps.repository.getMerchantById(merchantId) : null);
+      const merchant = await this.resolveMerchant(merchantId);
       if (!merchant) return false;
       const billingPhone = (merchant as any).billingPhone || (merchant as any).billing_phone;
-      const trialWelcomeSentAt = (merchant as any).trialWelcomeSentAt || (merchant as any).trial_welcome_sent_at;
+      const trialWelcomeSentAt =
+        (merchant as any).trialWelcomeSentAt || (merchant as any).trial_welcome_sent_at;
+      const subStatus = (merchant as any).subscriptionStatus || (merchant as any).subscription_status;
+      if (subStatus && subStatus !== 'TRIAL') return false;
       if (!billingPhone || trialWelcomeSentAt) return false;
 
       const ownerPhone = normalizePhoneNumberE164(billingPhone);
@@ -66,6 +80,7 @@ export class TrialNurtureService {
         );
         return true;
       }
+      console.warn('Meta WhatsApp rechazó bienvenida Trial:', res);
     } catch (err) {
       console.error('Error enviando bienvenida de trial a WhatsApp:', err);
     }
@@ -73,11 +88,11 @@ export class TrialNurtureService {
   }
 
   /**
-   * Evalúa un comercio específico en Trial y envía el recordatorio correspondiente (Día 5 o Día 7).
+   * Evalúa un comercio específico en Trial y envía el recordatorio correspondiente (Día 5, Día 6 Planes o Día 7).
    */
   async evaluateMerchantTrial(
     merchant: Merchant,
-  ): Promise<{ sent: boolean; step?: 'DAY_5' | 'DAY_7' }> {
+  ): Promise<{ sent: boolean; step?: 'DAY_5' | 'DAY_6' | 'DAY_7' }> {
     if (merchant.subscriptionStatus !== 'TRIAL') {
       return { sent: false };
     }
@@ -92,6 +107,8 @@ export class TrialNurtureService {
       return { sent: false };
     }
 
+    const remainingMs = endsAtMs - now;
+    const remainingHours = remainingMs / 3600_000;
     const daysRemaining = getRemainingSubscriptionDays(endsAtMs, now);
     let ownerPhone: string;
     try {
@@ -100,13 +117,14 @@ export class TrialNurtureService {
       return { sent: false };
     }
 
-    // Caso 1: Faltan 2 días (Día 5 del trial de 7 días)
-    if (daysRemaining === 2 && !merchant.trialDay5SentAt) {
+    // Caso 1: Día 5 (quedan entre 24h y 60h para el corte)
+    if (remainingHours > 24 && remainingHours <= 60 && !merchant.trialDay5SentAt) {
       try {
         const res = await this.deps.whatsappClient.sendTrialReminder(ownerPhone, {
           storeName: merchant.name,
-          daysRemaining: 2,
+          daysRemaining: Math.max(2, daysRemaining),
           minPriceCop: 29900,
+          step: 'DAY_5',
         });
         if (res.success) {
           await this.deps.repository.recordTrialNoticeSent(
@@ -121,13 +139,44 @@ export class TrialNurtureService {
       }
     }
 
-    // Caso 2: Último día (Día 7 del trial, daysRemaining <= 1)
-    if (daysRemaining <= 1 && daysRemaining >= 0 && !merchant.trialDay7SentAt) {
+    // Caso 2: Día 6 con planes (quedan entre 12h y 36h, cuando ya recibió Día 5 o está en penúltima jornada)
+    if (
+      remainingHours > 12 &&
+      remainingHours <= 36 &&
+      !merchant.trialDay6SentAt
+    ) {
+      try {
+        const res = await this.deps.whatsappClient.sendTrialReminder(ownerPhone, {
+          storeName: merchant.name,
+          daysRemaining: 1,
+          minPriceCop: 29900,
+          step: 'DAY_6',
+        });
+        if (res.success) {
+          await this.deps.repository.recordTrialNoticeSent(
+            merchant.id,
+            'DAY_6',
+            new Date(now).toISOString(),
+          );
+          return { sent: true, step: 'DAY_6' };
+        }
+      } catch (err) {
+        console.error('Error enviando recordatorio Día 6 (Planes):', err);
+      }
+    }
+
+    // Caso 3: Día 7 / Último día (quedan <= 12h o <= 24h si ya recibió Día 6)
+    const eligibleForDay7 =
+      remainingHours > 0 &&
+      (remainingHours <= 12 || (remainingHours <= 24 && Boolean(merchant.trialDay6SentAt)));
+
+    if (eligibleForDay7 && !merchant.trialDay7SentAt) {
       try {
         const res = await this.deps.whatsappClient.sendTrialReminder(ownerPhone, {
           storeName: merchant.name,
           daysRemaining,
           minPriceCop: 29900,
+          step: 'DAY_7',
         });
         if (res.success) {
           await this.deps.repository.recordTrialNoticeSent(
@@ -146,21 +195,98 @@ export class TrialNurtureService {
   }
 
   /**
+   * Permite a Super-Admin disparar/probar manualmente cualquier paso del seguimiento Trial
+   * y obtener el diagnóstico exacto de Meta WhatsApp Cloud API.
+   */
+  async dispatchManualTrialNotice(
+    merchantId: string,
+    requestedStep: TrialNoticeStep | 'AUTO' = 'WELCOME',
+  ): Promise<{
+    sent: boolean;
+    step: TrialNoticeStep;
+    phone: string;
+    messageId?: string;
+    errorDetails?: string;
+  }> {
+    const merchant = await this.resolveMerchant(merchantId);
+    if (!merchant) {
+      throw new Error(`Comercio ${merchantId} no encontrado.`);
+    }
+    const rawPhone = (merchant as any).billingPhone || (merchant as any).billing_phone;
+    if (!rawPhone) {
+      throw new Error('Este comercio no tiene un número WhatsApp de cobro (billing_phone) configurado.');
+    }
+
+    const ownerPhone = normalizePhoneNumberE164(rawPhone);
+    const now = this.nowProvider();
+    const endsAtMs = resolveSubscriptionEndsAt({
+      subscriptionEndsAt: (merchant as any).subscriptionEndsAt ?? ((merchant as any).subscription_ends_at ? new Date((merchant as any).subscription_ends_at).getTime() : null),
+      subscriptionExpiresAt: (merchant as any).subscriptionExpiresAt ?? ((merchant as any).subscription_expires_at ? new Date((merchant as any).subscription_expires_at).getTime() : null),
+    });
+    const daysRemaining = getRemainingSubscriptionDays(endsAtMs, now);
+
+    let step: TrialNoticeStep = requestedStep === 'AUTO' ? 'WELCOME' : requestedStep;
+    if (requestedStep === 'AUTO') {
+      if (!(merchant as any).trialWelcomeSentAt && !(merchant as any).trial_welcome_sent_at) step = 'WELCOME';
+      else if (!(merchant as any).trialDay5SentAt && !(merchant as any).trial_day5_sent_at) step = 'DAY_5';
+      else if (!(merchant as any).trialDay6SentAt && !(merchant as any).trial_day6_sent_at) step = 'DAY_6';
+      else step = 'DAY_7';
+    }
+
+    const res =
+      step === 'WELCOME'
+        ? await this.deps.whatsappClient.sendTrialWelcome(ownerPhone, {
+            storeName: merchant.name,
+            trialDays: 7,
+          })
+        : await this.deps.whatsappClient.sendTrialReminder(ownerPhone, {
+            storeName: merchant.name,
+            daysRemaining: step === 'DAY_5' ? Math.max(2, daysRemaining || 2) : step === 'DAY_6' ? 1 : Math.min(1, daysRemaining),
+            minPriceCop: 29900,
+            step,
+          });
+
+    if (res.success) {
+      await this.deps.repository.recordTrialNoticeSent(
+        merchantId,
+        step,
+        new Date(now).toISOString(),
+      );
+      return {
+        sent: true,
+        step,
+        phone: ownerPhone,
+        messageId: res.messageId,
+      };
+    }
+
+    return {
+      sent: false,
+      step,
+      phone: ownerPhone,
+      errorDetails: `${res.error || 'WHATSAPP_SEND_FAILED'}${res.details ? `: ${res.details}` : ''}`,
+    };
+  }
+
+  /**
    * Evalúa todos los comercios activos en Trial (para ser ejecutado por Cron diario).
    */
   async evaluateAllTrialMerchants(): Promise<{
     processed: number;
     sentDay5: number;
+    sentDay6: number;
     sentDay7: number;
   }> {
     const merchants = await this.deps.repository.getTrialMerchants();
     let sentDay5 = 0;
+    let sentDay6 = 0;
     let sentDay7 = 0;
 
     for (const merchant of merchants) {
       const res = await this.evaluateMerchantTrial(merchant);
       if (res.sent) {
         if (res.step === 'DAY_5') sentDay5++;
+        if (res.step === 'DAY_6') sentDay6++;
         if (res.step === 'DAY_7') sentDay7++;
       }
     }
@@ -168,6 +294,7 @@ export class TrialNurtureService {
     return {
       processed: merchants.length,
       sentDay5,
+      sentDay6,
       sentDay7,
     };
   }

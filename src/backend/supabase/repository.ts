@@ -979,6 +979,9 @@ export class SupabaseRepository
       trialDay5SentAt: m.trial_day5_sent_at
         ? new Date(m.trial_day5_sent_at).getTime()
         : null,
+      trialDay6SentAt: m.trial_day6_sent_at
+        ? new Date(m.trial_day6_sent_at).getTime()
+        : null,
       trialDay7SentAt: m.trial_day7_sent_at
         ? new Date(m.trial_day7_sent_at).getTime()
         : null,
@@ -1001,7 +1004,7 @@ export class SupabaseRepository
 
   async recordTrialNoticeSent(
     merchantId: string,
-    noticeType: 'WELCOME' | 'DAY_5' | 'DAY_7',
+    noticeType: 'WELCOME' | 'DAY_5' | 'DAY_6' | 'DAY_7',
     timestampIso: string = new Date().toISOString(),
   ): Promise<void> {
     const field =
@@ -1009,9 +1012,11 @@ export class SupabaseRepository
         ? 'trial_welcome_sent_at'
         : noticeType === 'DAY_5'
           ? 'trial_day5_sent_at'
-          : 'trial_day7_sent_at';
+          : noticeType === 'DAY_6'
+            ? 'trial_day6_sent_at'
+            : 'trial_day7_sent_at';
 
-    await fetch(
+    const res = await fetch(
       `${this.baseUrl}/rest/v1/merchants?id=eq.${encodeURIComponent(merchantId)}`,
       {
         method: 'PATCH',
@@ -1019,6 +1024,10 @@ export class SupabaseRepository
         body: JSON.stringify({ [field]: timestampIso }),
       },
     );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.warn(`No se pudo registrar ${field} en merchants (${res.status}): ${errText}`);
+    }
   }
 
   async getMerchantByDeviceId(deviceId: string): Promise<Merchant | null> {
@@ -1088,19 +1097,25 @@ export class SupabaseRepository
   async createMerchantForOwner(
     ownerId: string,
     name: string,
+    billingPhone?: string | null,
   ): Promise<{
     data: OwnedMerchantRecord | null;
     status: number;
     errorMessage?: string;
   }> {
+    const payload: Record<string, any> = {
+      owner_id: ownerId,
+      name,
+      status: 'ACTIVE',
+    };
+    if (billingPhone) {
+      payload.billing_phone = billingPhone;
+    }
+
     const res = await fetch(`${this.baseUrl}/rest/v1/merchants?select=*`, {
       method: 'POST',
       headers: this.headers,
-      body: JSON.stringify({
-        owner_id: ownerId,
-        name,
-        status: 'ACTIVE',
-      }),
+      body: JSON.stringify(payload),
     });
 
     if (!res.ok) {
@@ -1117,6 +1132,26 @@ export class SupabaseRepository
       data: rows?.[0] ?? null,
       status: res.status,
     };
+  }
+
+  async updateMerchantBillingPhone(
+    merchantId: string,
+    billingPhone: string | null,
+  ): Promise<OwnedMerchantRecord | null> {
+    const res = await fetch(
+      `${this.baseUrl}/rest/v1/merchants?id=eq.${encodeURIComponent(merchantId)}&select=*`,
+      {
+        method: 'PATCH',
+        headers: this.headers,
+        body: JSON.stringify({
+          billing_phone: billingPhone,
+          updated_at: new Date().toISOString(),
+        }),
+      },
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as OwnedMerchantRecord[];
+    return rows?.[0] ?? null;
   }
 
   async getCashierRecipients(

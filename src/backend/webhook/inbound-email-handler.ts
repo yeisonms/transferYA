@@ -7,6 +7,7 @@ import { WhatsAppCloudApiClient } from '../../whatsapp/client.js';
 import { BillingReconciliationService } from '../billing/reconciliation.js';
 import { PaymentProcessingPipeline } from '../pipeline/orchestrator.js';
 import { WebPushService } from '../push/service.js';
+import { TrialNurtureService } from '../billing/trial-nurture.js';
 import type { StoredNotificationRecord } from './types.js';
 
 export interface InboundHandlerOptions {
@@ -362,6 +363,15 @@ export async function handleInboundEmail(
         whatsappClient,
         billingReconciliationService,
         usageRepository: repository,
+        trialNurtureService:
+          typeof repository.getTrialMerchants === 'function' &&
+          typeof repository.recordTrialNoticeSent === 'function'
+            ? new TrialNurtureService({
+                repository,
+                whatsappClient,
+                nowProvider: options.nowProvider,
+              })
+            : undefined,
         webPushService: new WebPushService(repository),
         nowProvider: options.nowProvider,
       });

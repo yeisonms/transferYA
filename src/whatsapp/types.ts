@@ -107,6 +107,7 @@ export interface TrialReminderOptions {
   storeName?: string;
   daysRemaining: number;
   minPriceCop?: number;
+  step?: 'DAY_5' | 'DAY_6' | 'DAY_7';
 }
 
 /**

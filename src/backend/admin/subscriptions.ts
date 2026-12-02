@@ -110,6 +110,10 @@ function mapRowToSummary(
     monthlyPaymentsNotified: usageStats?.paymentsNotified ?? 0,
     acquisitionChannel: row.acquisition_channel || 'directo',
     salesAgentId: row.sales_agent_id ?? null,
+    trialWelcomeSentAt: row.trial_welcome_sent_at ? new Date(row.trial_welcome_sent_at).getTime() : null,
+    trialDay5SentAt: row.trial_day5_sent_at ? new Date(row.trial_day5_sent_at).getTime() : null,
+    trialDay6SentAt: row.trial_day6_sent_at ? new Date(row.trial_day6_sent_at).getTime() : null,
+    trialDay7SentAt: row.trial_day7_sent_at ? new Date(row.trial_day7_sent_at).getTime() : null,
     createdAt: new Date(row.created_at).getTime(),
   };
 }

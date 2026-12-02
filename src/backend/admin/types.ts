@@ -9,6 +9,7 @@ export type AdminSubscriptionAction =
   | 'APPROVE_INVOICE'
   | 'CHANGE_PLAN'
   | 'ASSIGN_MERCHANT_ATTRIBUTION'
+  | 'TRIGGER_TRIAL_NURTURE'
   | 'DELETE_MERCHANT';
 
 export interface AdminSubscriptionActionPayload {
@@ -19,6 +20,7 @@ export interface AdminSubscriptionActionPayload {
   billingPhone?: string;
   referenceCode?: string;
   invoiceId?: string;
+  trialStep?: 'AUTO' | 'WELCOME' | 'DAY_5' | 'DAY_6' | 'DAY_7';
   // Atribución comercial y registro contable opcional al aprobar o extender plan
   salesAgentId?: string | null;
   acquisitionChannel?: string;
@@ -53,6 +55,10 @@ export interface AdminMerchantSummary {
   monthlyPaymentsNotified: number;
   acquisitionChannel: string;
   salesAgentId: string | null;
+  trialWelcomeSentAt: number | null;
+  trialDay5SentAt: number | null;
+  trialDay6SentAt: number | null;
+  trialDay7SentAt: number | null;
   createdAt: number;
 }
 
@@ -71,6 +77,10 @@ export interface AdminMerchantRow {
   extra_alerts_quota?: number | null;
   acquisition_channel?: string | null;
   sales_agent_id?: string | null;
+  trial_welcome_sent_at?: string | null;
+  trial_day5_sent_at?: string | null;
+  trial_day6_sent_at?: string | null;
+  trial_day7_sent_at?: string | null;
   created_at: string;
   updated_at?: string;
 }

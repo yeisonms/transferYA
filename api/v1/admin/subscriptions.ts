@@ -10,10 +10,12 @@ import {
   listAdminMerchants,
 } from '../../../src/backend/admin/subscriptions.js';
 import type { AdminSubscriptionActionPayload } from '../../../src/backend/admin/types.js';
+import { TrialNurtureService } from '../../../src/backend/billing/trial-nurture.js';
 import {
   getSupabaseEnvConfig,
   getSupabaseRepository,
 } from '../../../src/backend/supabase/client.js';
+import { WhatsAppCloudApiClient } from '../../../src/whatsapp/client.js';
 
 export default async function handler(
   req: IncomingMessage,
@@ -128,6 +130,48 @@ export default async function handler(
           success: false,
           error: 'BAD_REQUEST',
           message: 'Se requieren merchantId y action en el cuerpo de la petición.',
+        }),
+      );
+      return;
+    }
+
+    if (payload.action === 'TRIGGER_TRIAL_NURTURE') {
+      const whatsappClient = new WhatsAppCloudApiClient({
+        accessToken:
+          process.env.META_WHATSAPP_TOKEN ||
+          'EAAalAQFm5uEBTF5PTndwu9EPvlVg4SAb6pFzXECWCCUKmSnafqr6UiA0KHZCfq9R5WjYIr0z3b7ZCUHu5EPeaja9xj87NZBjQsRdDm9tDBxqxkbx8t4nOauzAJdVsaMPIq9U4CKfxA9HGHQjCtOTMvCyoLNkX6FZCEVZAc6otELlUyGEczzZAqyoj0WYLspwZDZD',
+        phoneNumberId: process.env.META_PHONE_NUMBER_ID || '1541112255749953',
+      });
+      const nurture = new TrialNurtureService({ repository: repo, whatsappClient });
+      const trialRes = await nurture.dispatchManualTrialNotice(
+        payload.merchantId,
+        payload.trialStep || 'AUTO',
+      );
+      const updatedMerchants = await listAdminMerchants(repo);
+      const merchantSummary = updatedMerchants.find((m) => m.id === payload.merchantId) ?? null;
+
+      if (!trialRes.sent) {
+        res.statusCode = 400;
+        res.end(
+          JSON.stringify({
+            success: false,
+            error: 'WHATSAPP_DELIVERY_FAILED',
+            message: `No se pudo enviar seguimiento ${trialRes.step} a ${trialRes.phone}. ${trialRes.errorDetails || 'Verifica plantilla/token en Meta WhatsApp.'}`,
+            merchant: merchantSummary,
+            trialResult: trialRes,
+          }),
+        );
+        return;
+      }
+
+      res.statusCode = 200;
+      res.end(
+        JSON.stringify({
+          success: true,
+          merchant: merchantSummary,
+          merchantId: payload.merchantId,
+          trialResult: trialRes,
+          message: `WhatsApp Trial (${trialRes.step}) enviado a ${trialRes.phone} (ID: ${trialRes.messageId || 'OK'}).`,
         }),
       );
       return;

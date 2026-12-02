@@ -1,3 +1,4 @@
+import { normalizePhoneNumberE164 } from '../../domain/routing/phone-utils.js';
 import {
   verifySupabaseUserSession,
   type AuthVerifierConfig,
@@ -9,11 +10,16 @@ export interface IMerchantProvisionRepo {
   createMerchantForOwner(
     ownerId: string,
     name: string,
+    billingPhone?: string | null,
   ): Promise<{
     data: OwnedMerchantRecord | null;
     status: number;
     errorMessage?: string;
   }>;
+  updateMerchantBillingPhone?(
+    merchantId: string,
+    billingPhone: string | null,
+  ): Promise<OwnedMerchantRecord | null>;
 }
 
 export interface MerchantProvisionDeps {
@@ -25,6 +31,7 @@ export interface MerchantProvisionDeps {
 export interface MerchantProvisionInput {
   headers: Record<string, string | string[] | undefined>;
   storeName: unknown;
+  billingPhone?: unknown;
 }
 
 export interface MerchantProvisionHttpResult {
@@ -99,15 +106,29 @@ export async function provisionMerchantForAuthenticatedUser(
     };
   }
 
+  let normalizedPhone: string | null = null;
+  if (typeof input.billingPhone === 'string' && input.billingPhone.trim().length > 0) {
+    try {
+      normalizedPhone = normalizePhoneNumberE164(input.billingPhone.trim());
+    } catch {
+      normalizedPhone = null;
+    }
+  }
+
   const userRepo = deps.createUserRepo(auth.accessToken);
   const existingOwned = await userRepo.getMerchantsByOwner(auth.user.id);
   if (existingOwned.length > 0) {
+    let existingMerchant = existingOwned[0];
+    if (normalizedPhone && !existingMerchant.billing_phone && deps.serviceRepo.updateMerchantBillingPhone) {
+      const updated = await deps.serviceRepo.updateMerchantBillingPhone(existingMerchant.id, normalizedPhone);
+      if (updated) existingMerchant = updated;
+    }
     return {
       statusCode: 200,
       body: {
         success: true,
         alreadyExisted: true,
-        data: existingOwned[0],
+        data: existingMerchant,
       },
     };
   }
@@ -116,20 +137,24 @@ export async function provisionMerchantForAuthenticatedUser(
     auth.user.id,
   );
   if (existingViaService.length > 0) {
+    let existingMerchant = existingViaService[0];
+    if (normalizedPhone && !existingMerchant.billing_phone && deps.serviceRepo.updateMerchantBillingPhone) {
+      const updated = await deps.serviceRepo.updateMerchantBillingPhone(existingMerchant.id, normalizedPhone);
+      if (updated) existingMerchant = updated;
+    }
     return {
       statusCode: 200,
       body: {
         success: true,
         alreadyExisted: true,
-        data: existingViaService[0],
+        data: existingMerchant,
       },
     };
   }
 
-  const userAttempt = await userRepo.createMerchantForOwner(
-    auth.user.id,
-    cleanName,
-  );
+  const userAttempt = normalizedPhone
+    ? await userRepo.createMerchantForOwner(auth.user.id, cleanName, normalizedPhone)
+    : await userRepo.createMerchantForOwner(auth.user.id, cleanName);
   if (userAttempt.data) {
     return {
       statusCode: 201,
@@ -142,10 +167,9 @@ export async function provisionMerchantForAuthenticatedUser(
   }
 
   if (isRlsOrPermissionFailure(userAttempt.status, userAttempt.errorMessage)) {
-    const serviceAttempt = await deps.serviceRepo.createMerchantForOwner(
-      auth.user.id,
-      cleanName,
-    );
+    const serviceAttempt = normalizedPhone
+      ? await deps.serviceRepo.createMerchantForOwner(auth.user.id, cleanName, normalizedPhone)
+      : await deps.serviceRepo.createMerchantForOwner(auth.user.id, cleanName);
     if (serviceAttempt.data) {
       return {
         statusCode: 201,

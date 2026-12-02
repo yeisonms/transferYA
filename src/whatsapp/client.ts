@@ -452,18 +452,28 @@ export class WhatsAppCloudApiClient implements IWhatsAppCloudApiClient {
     const storeLabel = options.storeName ? ` (${options.storeName})` : '';
     const minPrice = options.minPriceCop ? formatCopCurrency(options.minPriceCop) : '$ 29.900';
     const days = options.daysRemaining;
+    const step =
+      options.step ?? (days <= 1 ? 'DAY_7' : 'DAY_5');
 
     let text = '';
-    if (days <= 1) {
+    let templateName = 'transferya_trial_expiring_soon_v1';
+
+    if (step === 'DAY_6') {
+      templateName = 'transferya_trial_plans_day6_v1';
+      text =
+        `🚀 *¡Mañana finaliza tu prueba gratis en TransferYA!*${storeLabel}\n\n` +
+        `Elige hoy el plan ideal para no pausar las alertas de tus cajeros:\n` +
+        `🌱 *Emprendedor:* *${minPrice}/mes* (1 celular · 1 cajero WA · 1.500 alertas)\n` +
+        `💼 *Negocio:* *$ 49.900/mes* (1 celular · 2 cajeros WA · 3.500 alertas)\n` +
+        `👑 *Pro Multi-Caja:* *$ 89.900/mes* (3 celulares · 4 cajeros WA · 7.500 alertas)\n\n` +
+        `Activa tu plan en 1 clic aquí: https://www.transferya.app`;
+    } else if (step === 'DAY_7' || days <= 1) {
+      templateName = 'transferya_trial_expiring_today_v1';
       text = `⏳ *¡Hoy finaliza tu prueba gratuita en TransferYA!*${storeLabel}\n\nPara que tus cajeros continúen verificando pagos y nunca entreguen mercancía con comprobantes falsos, activa tu plan hoy desde *${minPrice}* (Plan Emprendedor) o *$ 49.900* (Plan Negocio).\n\nRenueva en 1 clic en: https://www.transferya.app`;
     } else {
+      templateName = 'transferya_trial_expiring_soon_v1';
       text = `👋 *Hola, te quedan ${days} días de tu prueba gratuita en TransferYA*${storeLabel}\n\nTus cajeros han cobrado con total tranquilidad toda la semana. Para no dejar tus cajas a ciegas este fin de semana, asegura tu plan mensual desde *${minPrice}* (Plan Emprendedor) o *$ 49.900* (Plan Negocio).\n\nConoce los planes y activa el tuyo en: https://www.transferya.app`;
     }
-
-    const templateName =
-      days <= 1
-        ? 'transferya_trial_expiring_today_v1'
-        : 'transferya_trial_expiring_soon_v1';
 
     const components: TemplateComponent[] = [
       {

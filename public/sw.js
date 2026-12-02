@@ -1,5 +1,5 @@
 // TransferYA Service Worker
-const CACHE_NAME = 'transferya-cache-v65';
+const CACHE_NAME = 'transferya-cache-v66';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

@@ -1548,10 +1548,17 @@
 
             <!-- Formulario -->
             <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
-              <div id="signupStoreField" class="hidden">
-                <label for="authStoreName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nombre de tu negocio</label>
-                <input type="text" id="authStoreName" placeholder="Ej: Minimarket La 14, Panadería San Pedro"
-                  class="w-full bg-slate-50/70 dark:bg-slate-900/70 border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all" />
+              <div id="signupStoreField" class="hidden space-y-3">
+                <div>
+                  <label for="authStoreName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nombre de tu negocio</label>
+                  <input type="text" id="authStoreName" placeholder="Ej: Minimarket La 14, Panadería San Pedro"
+                    class="w-full bg-slate-50/70 dark:bg-slate-900/70 border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all" />
+                </div>
+                <div>
+                  <label for="authWhatsappPhone" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">WhatsApp del dueño (recibir bienvenida y avisos)</label>
+                  <input type="tel" id="authWhatsappPhone" placeholder="Ej: 3113654315"
+                    class="w-full bg-slate-50/70 dark:bg-slate-900/70 border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all" />
+                </div>
               </div>
 
               <div>
@@ -1688,6 +1695,11 @@
           <label for="provisionStoreName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nombre de tu negocio o establecimiento</label>
           <input type="text" id="provisionStoreName" required minlength="2" maxlength="80"
             placeholder="Ej: Droguería Central, Restaurante El Buen Sabor"
+            class="w-full bg-slate-50/70 dark:bg-slate-900/70 border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all" />
+        </div>
+        <div>
+          <label for="provisionBillingPhone" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">WhatsApp del dueño (recibir bienvenida de prueba gratis)</label>
+          <input type="tel" id="provisionBillingPhone" placeholder="Ej: 3113654315 o +573113654315"
             class="w-full bg-slate-50/70 dark:bg-slate-900/70 border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all" />
         </div>
         <div id="onboardingFeedbackBox" class="hidden p-3 rounded-lg text-xs font-medium border break-words"></div>
@@ -6217,10 +6229,12 @@
       if (!merchants || merchants.length === 0) {
         // Si registró nombre de tienda al crear cuenta, provisionar automáticamente
         const pendingStore = currentUser.user_metadata?.store_name || localStorage.getItem("ty_pending_store_name");
+        const pendingPhone = currentUser.user_metadata?.billing_phone || localStorage.getItem("ty_pending_phone") || "";
         if (pendingStore) {
-          const result = await insertMerchantForCurrentUser(pendingStore);
+          const result = await insertMerchantForCurrentUser(pendingStore, pendingPhone);
           if (result.data) {
             localStorage.removeItem("ty_pending_store_name");
+            localStorage.removeItem("ty_pending_phone");
             currentMerchant = result.data;
           } else {
             provisionError = result.errorMessage;
@@ -6300,11 +6314,28 @@
       badgeEl.classList.remove("hidden");
     }
 
+    async function syncBillingPhoneToBackend(merchantId, rawPhone) {
+      const { data: sessData } = await supabaseClient.auth.getSession();
+      const accessToken = sessData?.session?.access_token || currentSession?.access_token;
+      if (!accessToken || !merchantId) return null;
+
+      const res = await fetch("/api/v1/merchants/billing-phone", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ merchantId, billingPhone: rawPhone || "" }),
+      });
+      if (!res.ok) return null;
+      return res.json().catch(() => null);
+    }
+
     async function saveBillingPhone() {
       if (!currentMerchant) return;
       const rawPhone = (document.getElementById("billingPhoneInput")?.value || "").trim().replace(/[\s()-]/g, "");
-      if (rawPhone && !/^\+\d{8,15}$/.test(rawPhone)) {
-        showToast("Usa formato internacional E.164 (ej: +573113654315)", true);
+      if (rawPhone && !/^\+?\d{10,15}$/.test(rawPhone)) {
+        showToast("Usa un número de WhatsApp válido (ej: 3113654315 o +573113654315)", true);
         return;
       }
 
@@ -6313,6 +6344,20 @@
       btn.textContent = "Guardando...";
 
       try {
+        const apiResult = await syncBillingPhoneToBackend(currentMerchant.id, rawPhone);
+        if (apiResult?.success) {
+          if (apiResult.merchant) currentMerchant = apiResult.merchant;
+          else currentMerchant.billing_phone = apiResult.billingPhone;
+          const billingInput = document.getElementById("billingPhoneInput");
+          if (billingInput && apiResult.billingPhone) billingInput.value = apiResult.billingPhone;
+          showToast(
+            apiResult.welcomeSent
+              ? "WhatsApp guardado y bienvenida enviada a tu celular ✓"
+              : "WhatsApp del dueño actualizado",
+          );
+          return;
+        }
+
         const { data, error } = await supabaseClient
           .from("merchants")
           .update({ billing_phone: rawPhone || null })
@@ -6332,8 +6377,9 @@
       }
     }
 
-    async function insertMerchantForCurrentUser(storeName) {
+    async function insertMerchantForCurrentUser(storeName, billingPhone = "") {
       const cleanName = String(storeName || "").trim();
+      const cleanPhone = String(billingPhone || "").trim();
 
       // Protección contra duplicados: si el usuario ya tiene un comercio asignado, reutilizarlo
       try {
@@ -6349,17 +6395,26 @@
         console.warn("No se pudo verificar comercios existentes:", checkErr);
       }
 
+      const insertPayload = {
+        owner_id: currentUser.id,
+        name: cleanName,
+        status: "ACTIVE"
+      };
+      if (cleanPhone) {
+        const digits = cleanPhone.replace(/\D/g, "");
+        insertPayload.billing_phone = digits.length === 10 && digits.startsWith("3") ? `+57${digits}` : (cleanPhone.startsWith("+") ? cleanPhone : `+${digits}`);
+      }
+
       const { data, error } = await supabaseClient
         .from("merchants")
-        .insert({
-          owner_id: currentUser.id,
-          name: cleanName,
-          status: "ACTIVE"
-        })
+        .insert(insertPayload)
         .select()
         .single();
 
       if (!error && data) {
+        if (cleanPhone) {
+          syncBillingPhoneToBackend(data.id, cleanPhone).catch(() => {});
+        }
         return { data, errorMessage: null };
       }
 
@@ -6376,7 +6431,7 @@
               "Content-Type": "application/json",
               "Authorization": `Bearer ${accessToken}`
             },
-            body: JSON.stringify({ storeName: cleanName })
+            body: JSON.stringify({ storeName: cleanName, billingPhone: cleanPhone || undefined })
           });
           const apiJson = await apiRes.json().catch(() => null);
           if (apiRes.ok && apiJson?.success && apiJson?.data) {
@@ -6411,12 +6466,18 @@
         const pending = currentUser.user_metadata?.store_name || localStorage.getItem("ty_pending_store_name") || "";
         if (pending) inputEl.value = pending;
       }
+      const phoneEl = document.getElementById("provisionBillingPhone");
+      if (phoneEl && !phoneEl.value.trim()) {
+        const pendingPhone = currentUser.user_metadata?.billing_phone || localStorage.getItem("ty_pending_phone") || "";
+        if (pendingPhone) phoneEl.value = pendingPhone;
+      }
     }
 
     async function handleProvisionMerchant(e) {
       e.preventDefault();
       clearOnboardingFeedback();
       const name = document.getElementById("provisionStoreName").value.trim();
+      const billingPhone = (document.getElementById("provisionBillingPhone")?.value || "").trim();
       if (name.length < 2) {
         showOnboardingFeedback("Ingresa un nombre comercial de al menos 2 caracteres.", true);
         return;
@@ -6427,7 +6488,7 @@
       btn.textContent = "Creando Comercio...";
 
       try {
-        const result = await insertMerchantForCurrentUser(name);
+        const result = await insertMerchantForCurrentUser(name, billingPhone);
         if (!result.data) {
           const msg = result.errorMessage || "Error creando el comercio en Supabase.";
           showOnboardingFeedback(msg, true);
@@ -6435,6 +6496,7 @@
           return;
         }
         localStorage.removeItem("ty_pending_store_name");
+        localStorage.removeItem("ty_pending_phone");
         currentMerchant = result.data;
         await loadAuthenticatedMerchant();
       } catch (err) {
@@ -6564,6 +6626,7 @@
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
       const storeName = document.getElementById("authStoreName").value.trim();
+      const whatsappPhone = (document.getElementById("authWhatsappPhone")?.value || "").trim();
       const btn = document.getElementById("authSubmitBtn");
       const btnLabel = document.getElementById("authSubmitBtnLabel");
 
@@ -6584,12 +6647,13 @@
       try {
         if (authMode === "signup") {
           localStorage.setItem("ty_pending_store_name", storeName);
+          if (whatsappPhone) localStorage.setItem("ty_pending_phone", whatsappPhone);
           const { data, error } = await supabaseClient.auth.signUp({
             email,
             password,
             options: {
               emailRedirectTo: getAuthRedirectUrl(),
-              data: { store_name: storeName }
+              data: { store_name: storeName, ...(whatsappPhone ? { billing_phone: whatsappPhone } : {}) }
             }
           });
           if (error) {
@@ -8355,10 +8419,13 @@
       const formatted = "+" + cleaned;
       if (currentMerchant) {
         currentMerchant.billing_phone = formatted;
-        await supabaseClient.from("merchants").update({ billing_phone: formatted }).eq("id", currentMerchant.id);
+        const syncRes = await syncBillingPhoneToBackend(currentMerchant.id, formatted).catch(() => null);
+        if (!syncRes?.success) {
+          await supabaseClient.from("merchants").update({ billing_phone: formatted }).eq("id", currentMerchant.id);
+        }
         const billingInput = document.getElementById("billingPhoneInput");
         if (billingInput) billingInput.value = formatted;
-        showToast("WhatsApp del dueño actualizado: " + formatted);
+        showToast(syncRes?.welcomeSent ? "WhatsApp actualizado y bienvenida enviada ✓" : ("WhatsApp del dueño actualizado: " + formatted));
       }
     }
 
@@ -8907,84 +8974,6 @@
           if (boxesCard) boxesCard.className = "p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-all";
           if (boxesIcon) {
             boxesIcon.className = "w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0";
-            boxesIcon.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
-          }
-          if (sysBadge) {
-            sysBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/25";
-            sysBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Revisar conexión</span>`;
-          }
-        } else {
-          boxesTitle.textContent = `${onlineCount} ${onlineCount === 1 ? 'caja conectada' : 'cajas conectadas'}`;
-          boxesSub.textContent = "Todas tus cajas están recibiendo comprobantes en tiempo real.";
-          if (boxesCard) boxesCard.className = "p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-all";
-          if (boxesIcon) {
-            boxesIcon.className = "w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0";
-            boxesIcon.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>`;
-          }
-          if (sysBadge) {
-            sysBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25";
-            sysBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Sistema operativo</span>`;
-          }
-        }
-      }
-
-      // Actualizar canales de notificación en Dashboard
-      const notifWhatsApp = document.getElementById("notifStatusWhatsApp");
-      const notifEmail = document.getElementById("notifStatusEmail");
-      const notifOverall = document.getElementById("notifOverallBadge");
-
-      const activeCashiersCount = cashierRecords ? cashierRecords.filter((c) => c.is_active).length : 0;
-      if (notifWhatsApp) {
-        if (activeCashiersCount > 0) {
-          notifWhatsApp.textContent = "Conectado";
-          notifWhatsApp.className = "text-xs font-bold text-emerald-400";
-        } else {
-          notifWhatsApp.textContent = "Sin cajeros activos";
-          notifWhatsApp.className = "text-xs font-medium text-ty-muted";
-        }
-      }
-
-      if (notifEmail) {
-        if (isCloudConfigured) {
-          notifEmail.textContent = "Activo";
-          notifEmail.className = "text-xs font-bold text-emerald-400";
-        } else {
-          notifEmail.textContent = "No configurado";
-          notifEmail.className = "text-xs font-medium text-ty-muted";
-        }
-      }
-
-      if (notifOverall) {
-        if (activeCashiersCount > 0 || isCloudConfigured) {
-          notifOverall.textContent = "Operativas";
-          notifOverall.className = "text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
-        } else {
-          notifOverall.textContent = "Pendientes";
-          notifOverall.className = "text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30";
-        }
-      }
-
-      renderDevicesGrid(nowMs);
-    }
-
-    function renderDevicesGrid(nowMs = Date.now()) {
-      const grid = document.getElementById("devicesGrid");
-      const cards = merchantDevices.map((d) => {
-        const health = getDeviceConnectionHealth(d, nowMs);
-        const exactPing = d.last_heartbeat_at ? getColombiaDateTimeLabel(d.last_heartbeat_at) : "Sin registros aún";
-        const isCloud = d.id.startsWith("cloud_email_");
-        const isIosShortcut = d.id.startsWith("ios_shortcut_");
-        const deviceName = isCloud ? "Respaldo Gmail" : (d.label || d.id);
-        const deviceType = isCloud
-          ? "Ruta Cloud (Reenvío automático)"
-          : isIosShortcut
-            ? "Automatización SMS nativa (iPhone)"
-            : "Celular de mostrador";
-
-        return `
-          <div class="bg-ty-surface-low border ${health.cardBorderClass} rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all hover:border-ty-border-strong shadow-sm">
-            <div>
-              <div class="flex items-start justify-between gap-3 mb-4">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-xl ${isCloud ? 'bg-sky-500/15 text-sky-400' : 'bg-emerald-500/15 text-emerald-400'} flex items-center justify-center shrink-0">
                     ${isCloud
@@ -11351,6 +11340,14 @@
               <span class="text-[10px] font-mono ${(m.monthlyAlertsUsed || 0) >= (m.monthlyAlertsQuota || 1500) ? 'text-ty-rose font-bold' : (m.monthlyAlertsUsed || 0) >= (m.monthlyAlertsQuota || 1500) * 0.8 ? 'text-ty-amber font-bold' : 'text-ty-muted'}" title="Alertas WhatsApp enviadas en el mes actual">
                 💬 ${(m.monthlyAlertsUsed || 0).toLocaleString("es-CO")} / ${(m.monthlyAlertsQuota || 1500).toLocaleString("es-CO")} alertas
               </span>
+              ${m.effectiveSubscriptionStatus === 'TRIAL' || m.trialWelcomeSentAt ? `
+                <div class="flex items-center gap-1 text-[9px] font-mono mt-0.5" title="Seguimiento WhatsApp Trial: Bienvenida / Día 5 / Día 6 (Planes) / Día 7">
+                  <span class="px-1 rounded ${m.trialWelcomeSentAt ? 'bg-ty-emerald/20 text-ty-emerald font-bold' : 'bg-ty-surface text-ty-muted'}">B${m.trialWelcomeSentAt ? '✓' : ''}</span>
+                  <span class="px-1 rounded ${m.trialDay5SentAt ? 'bg-ty-emerald/20 text-ty-emerald font-bold' : 'bg-ty-surface text-ty-muted'}">D5${m.trialDay5SentAt ? '✓' : ''}</span>
+                  <span class="px-1 rounded ${m.trialDay6SentAt ? 'bg-ty-emerald/20 text-ty-emerald font-bold' : 'bg-ty-surface text-ty-muted'}">D6${m.trialDay6SentAt ? '✓' : ''}</span>
+                  <span class="px-1 rounded ${m.trialDay7SentAt ? 'bg-ty-emerald/20 text-ty-emerald font-bold' : 'bg-ty-surface text-ty-muted'}">D7${m.trialDay7SentAt ? '✓' : ''}</span>
+                </div>
+              ` : ''}
               ${(() => {
                 const assignedAgent = m.salesAgentId ? adminFinanceAgents.find(a => a.id === m.salesAgentId) : null;
                 if (assignedAgent) {
@@ -11378,6 +11375,11 @@
               <button onclick="executeAdminAction('${m.id}', 'ACTIVATE_TRIAL', { days: 7 })" class="px-2 py-1.5 rounded-lg bg-ty-cyan/15 border border-ty-cyan/40 hover:bg-ty-cyan hover:text-black text-ty-cyan text-xs font-mono transition-all" title="Activar 7 días Trial">
                 Trial
               </button>
+              ${m.billingPhone ? `
+                <button onclick="triggerAdminTrialNurture('${m.id}', '${escapeJsString(m.name)}')" class="px-2 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 hover:bg-sky-500 hover:text-black text-sky-400 text-xs font-mono transition-all" title="Enviar / Probar seguimiento WhatsApp Trial">
+                  📲 WA Trial
+                </button>
+              ` : ''}
               ${pauseResumeBtn}
               ${currentMerchant && currentMerchant.id === m.id ? '' : `
                 <button onclick="executeAdminDeleteMerchant('${m.id}', '${escapeJsString(m.name)}')" class="px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-600 text-red-700 hover:text-white border border-red-300 dark:bg-rose-500/15 dark:border-rose-500/40 dark:hover:bg-rose-600 dark:text-rose-400 dark:hover:text-white text-xs font-mono font-bold transition-all shadow-sm" title="Eliminar comercio definitivamente">
@@ -11388,6 +11390,53 @@
           </div>
         `;
       }).join("");
+    }
+
+    async function triggerAdminTrialNurture(merchantId, name) {
+      const choice = prompt(
+        `Enviar seguimiento WhatsApp Trial a "${name}":\n\n` +
+        `Escribe el paso a enviar:\n` +
+        `• AUTO (siguiente pendiente)\n` +
+        `• WELCOME (Día 1 Bienvenida)\n` +
+        `• DAY_5 (Día 5 Recordatorio)\n` +
+        `• DAY_6 (Día 6 Planes)\n` +
+        `• DAY_7 (Día 7 Último día)`,
+        "AUTO"
+      );
+      if (!choice) return;
+      const step = choice.trim().toUpperCase();
+      if (!["AUTO", "WELCOME", "DAY_5", "DAY_6", "DAY_7"].includes(step)) {
+        showToast("Paso inválido. Usa AUTO, WELCOME, DAY_5, DAY_6 o DAY_7.", true);
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/v1/admin/subscriptions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${currentSession.access_token}`,
+          },
+          body: JSON.stringify({
+            merchantId,
+            action: "TRIGGER_TRIAL_NURTURE",
+            trialStep: step,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          showToast(data.message || "Meta WhatsApp rechazó el envío.", true);
+          return;
+        }
+        if (data.merchant) {
+          const idx = adminMerchants.findIndex((m) => m.id === merchantId);
+          if (idx >= 0) adminMerchants[idx] = data.merchant;
+          renderAdminMerchantsList();
+        }
+        showToast(data.message);
+      } catch (err) {
+        showToast("Error de red enviando seguimiento WhatsApp Trial.", true);
+      }
     }
 
     function getAdminStatusBadge(status) {

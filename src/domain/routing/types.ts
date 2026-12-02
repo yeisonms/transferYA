@@ -26,7 +26,8 @@ export interface Merchant {
   billingPhone?: string | null; // WhatsApp E.164 del dueño para cobros
   createdAt: number;
   trialWelcomeSentAt?: number | null; // Timestamp epoch ms cuando se envió la bienvenida de trial
-  trialDay5SentAt?: number | null; // Timestamp epoch ms cuando se envió el aviso de día 5 (quedan 2 días)
+  trialDay5SentAt?: number | null; // Timestamp epoch ms cuando se envió el aviso de día 5
+  trialDay6SentAt?: number | null; // Timestamp epoch ms cuando se envió el comparativo de planes (día 6)
   trialDay7SentAt?: number | null; // Timestamp epoch ms cuando se envió el aviso de día 7 (último día)
 }
 

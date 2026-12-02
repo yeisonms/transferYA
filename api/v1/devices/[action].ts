@@ -86,7 +86,7 @@ async function handleEnroll(req: IncomingMessage, res: ServerResponse): Promise<
         repository,
         whatsappClient,
       });
-      nurture.sendWelcomeIfEligible(merchantId).catch((nurtureErr) => {
+      await nurture.sendWelcomeIfEligible(merchantId).catch((nurtureErr) => {
         console.warn('Advertencia despachando bienvenida de trial WhatsApp:', nurtureErr);
       });
     }
