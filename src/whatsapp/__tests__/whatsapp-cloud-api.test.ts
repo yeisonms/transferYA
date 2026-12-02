@@ -475,7 +475,10 @@ describe('Cliente de Meta WhatsApp Cloud API para Plantillas de Utilidad (Ticket
                   { type: 'text', text: 'Droguería La Salud' },
                   { type: 'text', text: 'Plan Negocio ($ 49.900)' },
                   { type: 'text', text: 'en 2 días (03 dic)' },
-                  { type: 'text', text: 'Ref TY-4821 - Llave Nequi 0093690505' },
+                  {
+                    type: 'text',
+                    text: 'Ref TY-4821 - Llave Nequi 0093690505 · Soporte +57 314 488 6484',
+                  },
                 ],
               },
             ],

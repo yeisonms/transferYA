@@ -531,8 +531,8 @@ export class WhatsAppCloudApiClient implements IWhatsAppCloudApiClient {
         : `en ${options.daysRemaining} días (${options.dueDateLabel})`;
     const nequiKey = options.nequiKey || '0093690505';
     const paymentInstruction = options.referenceCode
-      ? `Ref ${options.referenceCode} - Llave Nequi ${nequiKey}`
-      : `Llave Nequi ${nequiKey}`;
+      ? `Ref ${options.referenceCode} - Llave Nequi ${nequiKey} · Soporte +57 314 488 6484`
+      : `Llave Nequi ${nequiKey} · Soporte +57 314 488 6484`;
 
     const text =
       `🔔 *Recordatorio de Renovación — TransferYA* (${storeName})\n\n` +
