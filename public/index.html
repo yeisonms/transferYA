@@ -8825,6 +8825,308 @@
     let wakeLockSentinel = null;
     async function requestWakeLock() {
       try {
+        if ("wakeLock" in navigator && !wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+          wakeLockSentinel.addEventListener("release", () => {
+            wakeLockSentinel = null;
+            const chip = document.getElementById("posWakeLockChip");
+            if (chip) chip.classList.remove("text-ty-emerald");
+          });
+          const chip = document.getElementById("posWakeLockChip");
+          if (chip) chip.classList.add("text-ty-emerald");
+        }
+      } catch (err) {
+        console.debug("WakeLock no disponible:", err);
+      }
+    }
+
+    function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release().catch(() => { });
+        wakeLockSentinel = null;
+      }
+    }
+
+    function togglePosFullscreen() {
+      const posSection = document.getElementById("tab-pos");
+      if (!document.fullscreenElement) {
+        const target = posSection || document.documentElement;
+        if (target.requestFullscreen) {
+          target.requestFullscreen().catch(() => { });
+        } else if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => { });
+        }
+        showToast("Modo Mostrador en Pantalla Completa activado");
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => { });
+        }
+      }
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      const btnText = document.getElementById("posFullscreenBtnText");
+      if (document.fullscreenElement) {
+        if (btnText) btnText.textContent = "Salir de Pantalla Completa";
+      } else {
+        if (btnText) btnText.textContent = "Pantalla Completa";
+      }
+    });
+
+    document.addEventListener("visibilitychange", async () => {
+      const posTab = document.getElementById("tab-pos");
+      if (document.visibilityState === "visible" && posTab && !posTab.classList.contains("hidden")) {
+        await requestWakeLock();
+      }
+    });
+
+    function flashPosYellowScreen(tx) {
+      // 1. Destello amarillo preventivo de pantalla completa
+      const burst = document.createElement("div");
+      burst.className = "pos-screen-burst-flash";
+      burst.style.backgroundColor = "rgba(245, 158, 11, 0.35)";
+      document.body.appendChild(burst);
+      setTimeout(() => {
+        if (burst.parentNode) burst.parentNode.removeChild(burst);
+      }, 2300);
+
+      // 2. Iluminación ámbar en la tarjeta de mostrador
+      const hero = document.getElementById("posHeroCard");
+      if (hero) {
+        hero.classList.remove("pos-illuminated-active");
+        void hero.offsetWidth;
+        hero.classList.add("pos-illuminated-active");
+      }
+
+      // 3. Campana de aviso
+      playChime();
+
+      // 4. Anuncio en voz alta preventivo
+      speakPaymentAnnouncementText("¡Atención! Transferencia DaviPlata por Llaves Bre-B recibida. Por políticas del banco el valor está oculto. Valida el saldo en tu aplicación DaviPlata antes de entregar la mercancía.", 400);
+
+      // 5. Actualizar la vista con tarjeta amarilla y aviso de monto oculto
+      updatePosView(tx);
+    }
+
+    function flashPosGreenScreen(tx) {
+      // 1. Destello verde de pantalla completa instantáneo
+      const burst = document.createElement("div");
+      burst.className = "pos-screen-burst-flash";
+      document.body.appendChild(burst);
+      setTimeout(() => {
+        if (burst.parentNode) burst.parentNode.removeChild(burst);
+      }, 2300);
+
+      // 2. Iluminación verde esmeralda en la tarjeta de mostrador
+      const hero = document.getElementById("posHeroCard");
+      if (hero) {
+        hero.classList.remove("pos-illuminated-active");
+        void hero.offsetWidth;
+        hero.classList.add("pos-illuminated-active");
+      }
+
+      // 3. Reproducir campana de caja registradora ("¡Cha-ching! 🔔")
+      playChime();
+
+      // 4. Anuncio en voz alta (Opción A: "¡Recibiste X pesos por Nequi!")
+      speakPaymentAnnouncement(tx);
+
+      // 5. Actualizar la vista con el monto gigante y datos del pagador
+      updatePosView(tx);
+    }
+
+    function updatePosView(customPreviewTx = null) {
+      const validList = getScopedTransactions().filter((t) => isCountableMoney(t) || isDaviplataBreB(t));
+      const latest = customPreviewTx || validList[0] || null;
+      const grid = document.getElementById("posRecentGrid");
+      const heroAmount = document.getElementById("posHeroAmount");
+      const heroSender = document.getElementById("posHeroSender");
+      const walletBadge = document.getElementById("posWalletBadge");
+      const statusBadge = document.getElementById("posAlertStatusBadge");
+      const alertStatus = document.getElementById("posAlertStatus");
+      const tsBadge = document.getElementById("posTimestampBadge");
+      const latencyChip = document.getElementById("posLatencyChip");
+
+      if (!latest) {
+        if (heroAmount) heroAmount.innerHTML = `$ 0 <span class="text-2xl sm:text-4xl text-emerald-400 font-medium">COP</span>`;
+        if (heroSender) heroSender.textContent = "Esperando transferencias...";
+        if (walletBadge) {
+          walletBadge.textContent = "NEQUI Y DAVIPLATA";
+          walletBadge.className = "px-3.5 py-1.5 rounded-full text-xs font-semibold uppercase bg-ty-surface text-ty-muted border border-ty-border";
+        }
+        if (alertStatus) alertStatus.textContent = "PANTALLA MOSTRADOR • ESPERANDO PAGOS";
+        if (statusBadge) {
+          statusBadge.className = "px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold tracking-wide bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 flex items-center gap-2";
+        }
+        if (tsBadge) tsBadge.textContent = "Mostrador en línea";
+        if (latencyChip) latencyChip.textContent = "⚡ Mostrador en espera de pagos";
+      } else if (isDaviplataBreB(latest)) {
+        if (heroAmount) {
+          heroAmount.innerHTML = `<span class="text-2xl sm:text-4xl text-amber-300 font-bold">VALOR OCULTO</span> <span class="text-xs sm:text-sm text-amber-400/80 block mt-1 font-sans">(Revisa tu app DaviPlata)</span>`;
+          heroAmount.classList.remove("pos-amount-pop");
+          void heroAmount.offsetWidth;
+          heroAmount.classList.add("pos-amount-pop");
+        }
+        if (heroSender) heroSender.textContent = latest.sender_name || "Cliente Bre-B (DaviPlata)";
+        if (walletBadge) {
+          walletBadge.textContent = "🟡 DAVIPLATA • LLAVES (BRE-B)";
+          walletBadge.className = "px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold uppercase bg-amber-950/60 text-amber-300 border border-amber-500/40 shadow-sm";
+        }
+        if (alertStatus) alertStatus.textContent = "⚠️ ¡TRANSFERENCIA DAVIPLATA POR LLAVES (BRE-B)!";
+        if (statusBadge) {
+          statusBadge.className = "px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide bg-amber-500 text-black border border-amber-400 flex items-center gap-2 shadow-sm";
+        }
+        if (tsBadge) {
+          tsBadge.textContent = `${getDeviceLabel(latest.device_id)} • ${getColombiaDateTimeLabel(getTxTimestamp(latest))}`;
+        }
+        if (latencyChip) latencyChip.textContent = "⚡ Solicita comprobante o valida en DaviPlata";
+      } else {
+        const wallet = detectWallet(latest);
+        const isBancolombia = wallet === "BANCOLOMBIA";
+        const isNequi = wallet === "NEQUI";
+        if (heroAmount) {
+          heroAmount.innerHTML = `$ ${Number(latest.amount).toLocaleString("es-CO")} <span class="text-2xl sm:text-4xl text-emerald-400 font-medium">COP</span>`;
+          heroAmount.classList.remove("pos-amount-pop");
+          void heroAmount.offsetWidth;
+          heroAmount.classList.add("pos-amount-pop");
+        }
+        if (heroSender) heroSender.textContent = latest.sender_name || (isBancolombia ? "Cliente Bancolombia" : isNequi ? "Cliente Nequi" : "Cliente DaviPlata");
+        if (walletBadge) {
+          if (isBancolombia) {
+            walletBadge.textContent = "🟡 PAGO BANCOLOMBIA";
+            walletBadge.className = "px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold uppercase bg-[#2B230E] text-amber-300 border border-amber-500/40 shadow-sm";
+          } else if (isNequi) {
+            walletBadge.textContent = "🟣 PAGO NEQUI";
+            walletBadge.className = "px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold uppercase bg-[#200020] text-fuchsia-300 border border-fuchsia-500/40 shadow-sm";
+          } else {
+            walletBadge.textContent = "🔴 PAGO DAVIPLATA";
+            walletBadge.className = "px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold uppercase bg-[#280505] text-rose-300 border border-rose-500/40 shadow-sm";
+          }
+        }
+        if (alertStatus) alertStatus.textContent = "✅ ¡PAGO VERIFICADO Y RECIBIDO EN VIVO!";
+        if (statusBadge) {
+          statusBadge.className = "px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide bg-emerald-500 text-ty-midnight border border-emerald-400 flex items-center gap-2 shadow-sm";
+        }
+        if (tsBadge) {
+          tsBadge.textContent = customPreviewTx
+            ? "Cobro de Prueba (No suma a arqueo)"
+            : `${getDeviceLabel(latest.device_id)} • ${getColombiaDateTimeLabel(getTxTimestamp(latest))}`;
+        }
+        if (latencyChip) latencyChip.textContent = latest.latency_ms ? `⚡ Validado en ${latest.latency_ms} ms` : "⚡ Validado en tiempo real";
+      }
+
+      if (grid) {
+        const recent4 = validList.slice(0, 4);
+        grid.innerHTML = recent4.length === 0
+          ? `<div class="col-span-4 text-center py-6 text-xs text-ty-muted">Sin transferencias registradas aún en este turno</div>`
+          : recent4.map((tx) => {
+            const isBreB = isDaviplataBreB(tx);
+            const w = isBreB ? "DAVIPLATA" : detectWallet(tx);
+            const badgeClass = isBreB
+              ? "bg-amber-950/60 text-amber-300 border border-amber-800/40"
+              : w === "NEQUI"
+              ? "bg-fuchsia-950/60 text-fuchsia-300 border border-fuchsia-800/40"
+              : "bg-rose-950/60 text-rose-300 border border-rose-800/40";
+            const amtDisplay = isBreB
+              ? `<span class="text-amber-400 text-xs sm:text-sm font-bold">VALOR OCULTO</span>`
+              : `$ ${Number(tx.amount).toLocaleString("es-CO")} <span class="text-[10px] font-normal text-ty-muted">COP</span>`;
+            return `
+              <div class="p-3.5 rounded-xl bg-ty-surface border border-ty-border flex flex-col justify-between hover:border-emerald-500/30 transition-all shadow-sm">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${isBreB ? "BRE-B (MONTO PRIVADO)" : w}</span>
+                  <span class="text-[10px] text-ty-muted font-medium">${getDeviceLabel(tx.device_id)}</span>
+                </div>
+                <div class="text-base font-bold text-white tabular-nums tracking-tight">${amtDisplay}</div>
+                <div class="text-xs text-ty-muted truncate mt-1">${escapeHtml(tx.sender_name || w)}</div>
+              </div>
+            `;
+          }).join("");
+      }
+    }
+
+    function confirmPosDelivery() {
+      playChime();
+      showToast("Mercancía entregada al cliente");
+      const alertStatus = document.getElementById("posAlertStatus");
+      if (alertStatus) alertStatus.textContent = "📦 MERCANCÍA ENTREGADA AL CLIENTE";
+      setTimeout(() => {
+        const validList = getScopedTransactions().filter(isCountableMoney);
+        if (validList.length > 0) {
+          updatePosView();
+        } else {
+          updatePosView(null);
+        }
+      }, 2500);
+    }
+
+    function triggerVisualSimulation() {
+      const sample = {
+        amount: 25000,
+        sender_name: "Carlos Andrés Gómez",
+        wallet_package: "com.nequi.MobileApp",
+        latency_ms: 185,
+        created_at: new Date().toISOString()
+      };
+      flashPosGreenScreen(sample);
+      showToast("¡Cha-ching! 🔔 Cobro de $ 25.000 verificado en vivo");
+      triggerLocalSystemNotification(sample);
+    }
+
+    // =========================================================================
+    // 5. GESTIÓN DINÁMICA DE MÚLTIPLES CAJAS + TELEMETRÍA ONLINE/OFFLINE + QR
+    // =========================================================================
+    function formatRelativeDuration(ageMs) {
+      const safeMs = Math.max(0, Number(ageMs) || 0);
+      const totalSec = Math.floor(safeMs / 1000);
+      if (totalSec < 60) return `Hace ${totalSec}s`;
+      const totalMin = Math.floor(totalSec / 60);
+      if (totalMin < 60) return `Hace ${totalMin} min`;
+      const hours = Math.floor(totalMin / 60);
+      const remMin = totalMin % 60;
+      if (hours < 24) return remMin > 0 ? `Hace ${hours}h ${remMin}m` : `Hace ${hours}h`;
+      const days = Math.floor(hours / 24);
+      return `Hace ${days}d`;
+    }
+
+    function getDeviceConnectionHealth(device, nowMs = Date.now()) {
+      if (device?.id?.startsWith("cloud_email_")) {
+        return {
+          state: "ONLINE",
+          badgeLabel: "GMAIL ACTIVO",
+          dotClass: "bg-ty-cyan shadow-[0_0_8px_rgba(0,229,255,0.6)]",
+          badgeClass: "bg-ty-cyan/15 text-ty-cyan border border-ty-cyan/30",
+          cardBorderClass: "border-ty-cyan/40",
+          relativeText: "Siempre en guardia (Reenvío Gmail)",
+          pingColorClass: "text-ty-cyan"
+        };
+      }
+
+      if (device?.id?.startsWith("ios_shortcut_") && device.status === "ACTIVE") {
+        const hasPing = Boolean(device.last_heartbeat_at);
+        return {
+          state: "ONLINE",
+          badgeLabel: "ATAJO iOS ACTIVO",
+          dotClass: "bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.6)]",
+          badgeClass: "bg-orange-500/15 text-orange-300 border border-orange-500/30",
+          cardBorderClass: "border-orange-500/35",
+          relativeText: hasPing ? "Disparo por SMS activo (Atajos iOS)" : "Listo para recibir SMS (Atajos iOS)",
+          pingColorClass: "text-orange-300"
+        };
+      }
+
+      if (!device || device.status !== "ACTIVE") {
+        const isRevoked = device?.status === "REVOKED";
+        return {
+          state: "DISABLED",
+          badgeLabel: isRevoked ? "PAUSADA" : (device?.status || "INACTIVA"),
+          dotClass: "bg-ty-rose",
+          badgeClass: "bg-ty-rose/10 text-ty-rose border border-ty-rose/30",
+          cardBorderClass: "border-ty-rose/30",
+          relativeText: isRevoked ? "Acceso en pausa (celular desactivado)" : "Deshabilitada",
+          pingColorClass: "text-ty-rose"
+        };
+      }
+
       const boxesCard = document.getElementById("boxesHealthCard");
       const boxesTitle = document.getElementById("boxesHealthTitle");
       const boxesSub = document.getElementById("boxesHealthSub");
