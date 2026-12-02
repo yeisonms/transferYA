@@ -9127,6 +9127,121 @@
         };
       }
 
+      if (!device.last_heartbeat_at) {
+        return {
+          state: "PENDING",
+          badgeLabel: "CONECTANDO",
+          dotClass: "bg-ty-amber",
+          badgeClass: "bg-ty-amber/10 text-ty-amber border border-ty-amber/30",
+          cardBorderClass: "border-ty-amber/30",
+          relativeText: "Esperando primera conexión",
+          pingColorClass: "text-ty-amber"
+        };
+      }
+
+      const lastMs = new Date(device.last_heartbeat_at).getTime();
+      if (Number.isNaN(lastMs)) {
+        return {
+          state: "PENDING",
+          badgeLabel: "CONECTANDO",
+          dotClass: "bg-ty-amber",
+          badgeClass: "bg-ty-amber/10 text-ty-amber border border-ty-amber/30",
+          cardBorderClass: "border-ty-amber/30",
+          relativeText: "Sin fecha registrada",
+          pingColorClass: "text-ty-amber"
+        };
+      }
+
+      const ageMs = Math.max(0, nowMs - lastMs);
+      if (ageMs <= HEARTBEAT_OFFLINE_THRESHOLD_MS) {
+        return {
+          state: "ONLINE",
+          badgeLabel: "EN LÍNEA",
+          dotClass: "bg-ty-emerald beacon-pulse",
+          badgeClass: "bg-ty-emerald/10 text-ty-emerald border border-ty-emerald/30",
+          cardBorderClass: "border-ty-border",
+          relativeText: formatRelativeDuration(ageMs),
+          pingColorClass: "text-ty-emerald"
+        };
+      }
+
+      return {
+        state: "OFFLINE",
+        badgeLabel: "DESCONECTADA",
+        dotClass: "bg-ty-rose",
+        badgeClass: "bg-ty-rose/10 text-ty-rose border border-ty-rose/40",
+        cardBorderClass: "border-ty-rose/40",
+        relativeText: `Sin conexión (${formatRelativeDuration(ageMs)})`,
+        pingColorClass: "text-ty-rose"
+      };
+    }
+
+    function evaluateDeviceHealthViews(notifyTransitions = true) {
+      const nowMs = Date.now();
+      const currentOfflineIds = new Set();
+      let onlineCount = 0;
+      let pendingCount = 0;
+      let activeCount = 0;
+      const offlineNames = [];
+
+      for (const d of merchantDevices) {
+        if (d.status === "ACTIVE") activeCount++;
+        const health = getDeviceConnectionHealth(d, nowMs);
+        if (health.state === "ONLINE") onlineCount++;
+        else if (health.state === "PENDING") pendingCount++;
+        else if (health.state === "OFFLINE") {
+          currentOfflineIds.add(d.id);
+          offlineNames.push(d.label || d.id);
+          if (notifyTransitions && isHealthBaselineInitialized && !knownOfflineDeviceIds.has(d.id)) {
+            showToast(`Caja desconectada: ${d.label || d.id} perdió conexión a internet`, true);
+          }
+        }
+      }
+
+      knownOfflineDeviceIds = currentOfflineIds;
+      isHealthBaselineInitialized = true;
+
+      const summaryEl = document.getElementById("sentinelHealthSummary");
+      if (summaryEl) {
+        if (activeCount === 0) {
+          summaryEl.textContent = "Sin cajas vinculadas";
+          summaryEl.className = "text-xs font-medium text-amber-400 hidden sm:inline";
+        } else if (currentOfflineIds.size > 0) {
+          summaryEl.textContent = activeCount === 1 ? "1 caja desconectada" : `${currentOfflineIds.size} de ${activeCount} cajas requieren atención`;
+          summaryEl.className = "text-xs font-medium text-rose-400 hidden sm:inline";
+        } else if (pendingCount > 0 && onlineCount === 0) {
+          summaryEl.textContent = "Conectando caja...";
+          summaryEl.className = "text-xs font-medium text-amber-400 hidden sm:inline";
+        } else {
+          summaryEl.textContent = activeCount === 1 ? "1 caja en línea" : `${activeCount} cajas en línea`;
+          summaryEl.className = "text-xs font-medium text-emerald-400 hidden sm:inline";
+        }
+      }
+
+      const offlineBanner = document.getElementById("devicesOfflineBanner");
+      const cloudRedundancyBanner = document.getElementById("cloudRedundancyActiveBanner");
+      const isCloudConfigured = merchantDevices.some((d) => d.id?.startsWith("cloud_email_") && d.status === "ACTIVE");
+
+      if (offlineBanner) {
+        if (currentOfflineIds.size > 0) {
+          document.getElementById("devicesOfflineBannerTitle").textContent =
+            currentOfflineIds.size === 1
+              ? `Caja desconectada: ${offlineNames[0]}`
+              : `${currentOfflineIds.size} cajas desconectadas`;
+          document.getElementById("devicesOfflineBannerBody").textContent =
+            `${offlineNames.join(", ")} no tiene comunicación hace más de 5 minutos. Verifica la conexión a internet y que la app TransferYA esté abierta en el celular.`;
+          offlineBanner.classList.remove("hidden");
+          if (cloudRedundancyBanner) {
+            if (isCloudConfigured) cloudRedundancyBanner.classList.remove("hidden");
+            else cloudRedundancyBanner.classList.add("hidden");
+          }
+        } else {
+          offlineBanner.classList.add("hidden");
+          if (cloudRedundancyBanner) cloudRedundancyBanner.classList.add("hidden");
+        }
+      }
+
+      // Actualizar tarjeta amigable de diagnóstico de cajas en el Dashboard
       const boxesCard = document.getElementById("boxesHealthCard");
       const boxesTitle = document.getElementById("boxesHealthTitle");
       const boxesSub = document.getElementById("boxesHealthSub");

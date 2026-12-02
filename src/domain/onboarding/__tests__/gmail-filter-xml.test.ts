@@ -99,5 +99,10 @@ describe('Generador automático de filtros Gmail (.xml)', () => {
       .sort((a, b) => b.length - a.length)[0];
 
     expect(() => new Function(mainScript)).not.toThrow();
+    expect(mainScript).toContain('function getDeviceConnectionHealth(');
+    expect(mainScript).toContain('function evaluateDeviceHealthViews(');
+    expect(mainScript).toContain('async function requestWakeLock(');
+    expect(mainScript).toContain('function updatePosView(');
+    expect(mainScript).toContain('function downloadGmailFilterXml(');
   });
 });
