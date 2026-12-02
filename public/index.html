@@ -934,6 +934,182 @@
       color: #047857 !important;
     }
 
+    /* ========================================================================= */
+    /* CONTRASTE NÍTIDO EN TEMA CLARO PARA VINCULAR CAJA (ANDROID / QR / IPHONE) */
+    /* Y MODALES DE ONBOARDING REMOTO (WCAG AA/AAA, SIN AFECTAR TEMA OSCURO)     */
+    /* ========================================================================= */
+    html:not(.dark) #pairingModal p,
+    html:not(.dark) #gmailGuideModal p,
+    html:not(.dark) #assistedSetupModal p,
+    html:not(.dark) #helpCenterModal p {
+      color: #334155 !important;
+    }
+    html:not(.dark) #pairingModal strong,
+    html:not(.dark) #gmailGuideModal strong,
+    html:not(.dark) #assistedSetupModal strong,
+    html:not(.dark) #helpCenterModal strong {
+      color: #0F172A !important;
+    }
+
+    /* Badges en pestañas del selector (Android 1 CLIC / iPhone ATAJOS) */
+    html:not(.dark) #pairingTabIphone [class*="text-orange-"] {
+      background-color: #FFEDD5 !important;
+      color: #9A3412 !important;
+      border: 1px solid #FDBA74 !important;
+    }
+
+    /* Panel A (Android mismo celular) en Tema Claro */
+    html:not(.dark) #panelPairingSamePhone > div:first-child {
+      background-image: none !important;
+      background-color: #ECFDF5 !important;
+      border-color: #6EE7B7 !important;
+    }
+    html:not(.dark) #panelPairingSamePhone strong.text-ty-cyan {
+      color: #0369A1 !important;
+    }
+    html:not(.dark) #qrDeepLinkBtn {
+      background-color: #059669 !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25) !important;
+    }
+    html:not(.dark) #qrDeepLinkBtn:hover {
+      background-color: #047857 !important;
+    }
+
+    /* Panel C (iPhone Atajos + Gmail) en Tema Claro */
+    html:not(.dark) #panelPairingIphone > div:first-child {
+      background-image: none !important;
+      background-color: #FFFBF5 !important;
+      border-color: #FDBA74 !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="bg-orange-500/"] {
+      background-color: #FFF7ED !important;
+      border-color: #FDBA74 !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="text-orange-400"],
+    html:not(.dark) #panelPairingIphone [class*="text-orange-300"] {
+      color: #9A3412 !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="text-orange-200"],
+    html:not(.dark) #panelPairingIphone [class*="text-orange-100"] {
+      color: #7C2D12 !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="text-orange-200"] strong,
+    html:not(.dark) #panelPairingIphone [class*="text-orange-100"] strong {
+      color: #431407 !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="bg-sky-500/"] {
+      background-color: #F0F9FF !important;
+      border-color: #7DD3FC !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="text-sky-300"],
+    html:not(.dark) #panelPairingIphone [class*="text-sky-200"] {
+      color: #0C4A6E !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="text-sky-200"] strong {
+      color: #075985 !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="bg-emerald-500/"] {
+      background-color: #ECFDF5 !important;
+      border-color: #6EE7B7 !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="text-emerald-300"],
+    html:not(.dark) #panelPairingIphone [class*="text-emerald-200"] {
+      color: #065F46 !important;
+    }
+    html:not(.dark) #panelPairingIphone [class*="text-emerald-200"] strong {
+      color: #064E3B !important;
+    }
+
+    /* Caja de URL Webhook y acciones rápidas en iPhone (Light Mode) */
+    html:not(.dark) #panelPairingIphone .bg-ty-bg {
+      background-color: #FFFFFF !important;
+      border-color: #CBD5E1 !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+    }
+    html:not(.dark) #iosWebhookUrlInput {
+      background-color: #F8FAFC !important;
+      color: #0F172A !important;
+      border-color: #94A3B8 !important;
+      font-weight: 600 !important;
+    }
+    html:not(.dark) #copyIosWebhookBtn {
+      background-color: #EA580C !important;
+      border-color: #C2410C !important;
+      color: #FFFFFF !important;
+    }
+    html:not(.dark) #copyIosWebhookBtn:hover {
+      background-color: #C2410C !important;
+      color: #FFFFFF !important;
+    }
+    html:not(.dark) #btnInstallIosShortcut {
+      background-color: #EA580C !important;
+      color: #FFFFFF !important;
+    }
+
+    /* Tarjetas de los 4 pasos de Atajos y bloques de código en Tema Claro */
+    html:not(.dark) #iosManualStepsSection #iosManualStepsHeading {
+      color: #1E293B !important;
+    }
+    html:not(.dark) #iosManualStepsSection .bg-ty-surface {
+      background-color: #FFFFFF !important;
+      border-color: #CBD5E1 !important;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+    }
+    html:not(.dark) #iosManualStepsSection .rounded-full {
+      background-color: #FFEDD5 !important;
+      color: #9A3412 !important;
+      border: 1px solid #FDBA74 !important;
+    }
+    html:not(.dark) #panelPairingIphone code {
+      color: #9A3412 !important;
+      background-color: #FFEDD5 !important;
+      border: 1px solid #FDBA74 !important;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    html:not(.dark) #panelPairingIphone [class*="bg-emerald-500/"] code {
+      color: #0F172A !important;
+      background-color: #FFFFFF !important;
+      border: 1px solid #6EE7B7 !important;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-weight: 600 !important;
+    }
+    html:not(.dark) #pairingModal button[onclick*="openAssistedSetupModal"] {
+      color: #047857 !important;
+      font-weight: 700 !important;
+    }
+    html:not(.dark) #iosManualStepsSection button[onclick*="openAssistedSetupModal"] {
+      color: #C2410C !important;
+      font-weight: 700 !important;
+    }
+
+    /* Contraste en Modales de Guía Gmail, Ayuda e Instalación Asistida (Light Mode) */
+    html:not(.dark) #pairingModal [class*="bg-black/"],
+    html:not(.dark) #gmailGuideModal [class*="bg-black/"],
+    html:not(.dark) #assistedSetupModal [class*="bg-black/"] {
+      background-color: #F8FAFC !important;
+      border-color: #CBD5E1 !important;
+      color: #1E293B !important;
+    }
+    html:not(.dark) #gmailGuideModal [class*="text-white/"],
+    html:not(.dark) #assistedSetupModal [class*="text-white/"] {
+      color: #1E293B !important;
+    }
+    html:not(.dark) #helpCenterModal [class*="bg-gradient-to-r"] {
+      background-image: none !important;
+      background-color: #ECFDF5 !important;
+      border-color: #6EE7B7 !important;
+    }
+    html:not(.dark) #helpCenterModal [class*="text-emerald-300"],
+    html:not(.dark) #assistedSetupModal [class*="text-emerald-300"] {
+      color: #065F46 !important;
+    }
+    html:not(.dark) #assistedSetupModal [class*="text-sky-300"] {
+      color: #075985 !important;
+    }
+
     /* Mis cajas y Teléfonos en Light Mode */
     html:not(.dark) #devicesGrid > div {
       background-color: #FFFFFF !important;
