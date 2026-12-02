@@ -8974,6 +8974,84 @@
           if (boxesCard) boxesCard.className = "p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-all";
           if (boxesIcon) {
             boxesIcon.className = "w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0";
+            boxesIcon.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+          }
+          if (sysBadge) {
+            sysBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/25";
+            sysBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Revisar conexión</span>`;
+          }
+        } else {
+          boxesTitle.textContent = `${onlineCount} ${onlineCount === 1 ? 'caja conectada' : 'cajas conectadas'}`;
+          boxesSub.textContent = "Todas tus cajas están recibiendo comprobantes en tiempo real.";
+          if (boxesCard) boxesCard.className = "p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-all";
+          if (boxesIcon) {
+            boxesIcon.className = "w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0";
+            boxesIcon.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>`;
+          }
+          if (sysBadge) {
+            sysBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25";
+            sysBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Sistema operativo</span>`;
+          }
+        }
+      }
+
+      // Actualizar canales de notificación en Dashboard
+      const notifWhatsApp = document.getElementById("notifStatusWhatsApp");
+      const notifEmail = document.getElementById("notifStatusEmail");
+      const notifOverall = document.getElementById("notifOverallBadge");
+
+      const activeCashiersCount = cashierRecords ? cashierRecords.filter((c) => c.is_active).length : 0;
+      if (notifWhatsApp) {
+        if (activeCashiersCount > 0) {
+          notifWhatsApp.textContent = "Conectado";
+          notifWhatsApp.className = "text-xs font-bold text-emerald-400";
+        } else {
+          notifWhatsApp.textContent = "Sin cajeros activos";
+          notifWhatsApp.className = "text-xs font-medium text-ty-muted";
+        }
+      }
+
+      if (notifEmail) {
+        if (isCloudConfigured) {
+          notifEmail.textContent = "Activo";
+          notifEmail.className = "text-xs font-bold text-emerald-400";
+        } else {
+          notifEmail.textContent = "No configurado";
+          notifEmail.className = "text-xs font-medium text-ty-muted";
+        }
+      }
+
+      if (notifOverall) {
+        if (activeCashiersCount > 0 || isCloudConfigured) {
+          notifOverall.textContent = "Operativas";
+          notifOverall.className = "text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+        } else {
+          notifOverall.textContent = "Pendientes";
+          notifOverall.className = "text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30";
+        }
+      }
+
+      renderDevicesGrid(nowMs);
+    }
+
+    function renderDevicesGrid(nowMs = Date.now()) {
+      const grid = document.getElementById("devicesGrid");
+      const cards = merchantDevices.map((d) => {
+        const health = getDeviceConnectionHealth(d, nowMs);
+        const exactPing = d.last_heartbeat_at ? getColombiaDateTimeLabel(d.last_heartbeat_at) : "Sin registros aún";
+        const isCloud = d.id.startsWith("cloud_email_");
+        const isIosShortcut = d.id.startsWith("ios_shortcut_");
+        const deviceName = isCloud ? "Respaldo Gmail" : (d.label || d.id);
+        const deviceType = isCloud
+          ? "Ruta Cloud (Reenvío automático)"
+          : isIosShortcut
+            ? "Automatización SMS nativa (iPhone)"
+            : "Celular de mostrador";
+
+        return `
+          <div class="bg-ty-surface-low border ${health.cardBorderClass} rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all hover:border-ty-border-strong shadow-sm">
+            <div>
+              <div class="flex items-start justify-between gap-3 mb-4">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-xl ${isCloud ? 'bg-sky-500/15 text-sky-400' : 'bg-emerald-500/15 text-emerald-400'} flex items-center justify-center shrink-0">
                     ${isCloud
