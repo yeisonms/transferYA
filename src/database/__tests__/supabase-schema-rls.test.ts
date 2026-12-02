@@ -259,5 +259,21 @@ describe('Validación de Migraciones Supabase DDL y Políticas de Aislamiento RL
       expect(sql).toMatch(/NOTIFY\s+pgrst/i);
     });
   });
+
+  describe('11. Migración de Recordatorios Preventivos de Renovación (-2d / -1d)', () => {
+    it('debe agregar renewal_day2_sent_at y renewal_day1_sent_at a merchants con índice parcial', () => {
+      const renewalMigrationPath = resolve(
+        migrationsDir,
+        '20261201000003_renewal_reminders_schema.sql',
+      );
+      expect(existsSync(renewalMigrationPath)).toBe(true);
+      const sql = readFileSync(renewalMigrationPath, 'utf-8');
+
+      expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS\s+renewal_day2_sent_at/i);
+      expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS\s+renewal_day1_sent_at/i);
+      expect(sql).toMatch(/idx_merchants_active_renewal_status/i);
+      expect(sql).toMatch(/NOTIFY\s+pgrst/i);
+    });
+  });
 });
 

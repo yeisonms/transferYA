@@ -442,6 +442,48 @@ describe('Cliente de Meta WhatsApp Cloud API para Plantillas de Utilidad (Ticket
       expect((lastCall?.[1] as any).text.body).toContain('49.900');
       expect((lastCall?.[1] as any).text.body).toContain('89.900');
     });
+
+    it('debe despachar la plantilla transferya_renewal_reminder_v1 con 4 parámetros', async () => {
+      vi.spyOn(mockHttpClient, 'post').mockResolvedValueOnce({
+        status: 200,
+        data: { messages: [{ id: 'wamid.RENEWAL_REMINDER_1' }] },
+      });
+
+      const result = await client.sendRenewalReminder('+573113654315', {
+        storeName: 'Droguería La Salud',
+        planName: 'Plan Negocio',
+        amountCop: 49900,
+        daysRemaining: 2,
+        dueDateLabel: '03 dic',
+        referenceCode: 'TY-4821',
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.deliveryMode).toBe('template');
+      }
+      expect(mockHttpClient.post).toHaveBeenCalledWith(
+        expect.stringContaining('/messages'),
+        expect.objectContaining({
+          type: 'template',
+          template: expect.objectContaining({
+            name: 'transferya_renewal_reminder_v1',
+            components: [
+              {
+                type: 'body',
+                parameters: [
+                  { type: 'text', text: 'Droguería La Salud' },
+                  { type: 'text', text: 'Plan Negocio ($ 49.900)' },
+                  { type: 'text', text: 'en 2 días (03 dic)' },
+                  { type: 'text', text: 'Ref TY-4821 - Llave Nequi 0093690505' },
+                ],
+              },
+            ],
+          }),
+        }),
+        expect.any(Object),
+      );
+    });
   });
 });
 

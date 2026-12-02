@@ -179,6 +179,50 @@ export default async function handler(
       return;
     }
 
+    if (payload.action === 'TRIGGER_RENEWAL_REMINDER') {
+      const whatsappClient = new WhatsAppCloudApiClient({
+        accessToken:
+          process.env.META_WHATSAPP_TOKEN ||
+          'EAAalAQFm5uEBTF5PTndwu9EPvlVg4SAb6pFzXECWCCUKmSnafqr6UiA0KHZCfq9R5WjYIr0z3b7ZCUHu5EPeaja9xj87NZBjQsRdDm9tDBxqxkbx8t4nOauzAJdVsaMPIq9U4CKfxA9HGHQjCtOTMvCyoLNkX6FZCEVZAc6otELlUyGEczzZAqyoj0WYLspwZDZD',
+        phoneNumberId: process.env.META_PHONE_NUMBER_ID || '1541112255749953',
+      });
+      const nurture = new TrialNurtureService({ repository: repo, whatsappClient });
+      const renRes = await nurture.dispatchManualRenewalNotice(
+        payload.merchantId,
+        payload.renewalStep || 'AUTO',
+      );
+      const updatedMerchants = await listAdminMerchants(repo);
+      const merchantSummary = updatedMerchants.find((m) => m.id === payload.merchantId) ?? null;
+
+      if (!renRes.sent) {
+        res.statusCode = 400;
+        res.end(
+          JSON.stringify({
+            success: false,
+            error: 'WHATSAPP_DELIVERY_FAILED',
+            message: `No se pudo enviar aviso de renovación (${renRes.step}) a ${renRes.phone}. ${renRes.errorDetails || 'Verifica plantilla/token en Meta WhatsApp.'}`,
+            merchant: merchantSummary,
+            renewalResult: renRes,
+          }),
+        );
+        return;
+      }
+
+      res.statusCode = 200;
+      res.end(
+        JSON.stringify({
+          success: true,
+          merchant: merchantSummary,
+          merchantId: payload.merchantId,
+          renewalResult: renRes,
+          message: renRes.usedTextFallback
+            ? `⚠️ Plantilla Meta de renovación en revisión (${renRes.templateError || '132001'}). Enviado como texto libre a ${renRes.phone}${renRes.referenceCode ? ` (Ref ${renRes.referenceCode})` : ''}.`
+            : `Recordatorio de renovación (${renRes.step}) enviado a ${renRes.phone}${renRes.referenceCode ? ` · Ref ${renRes.referenceCode}` : ''}.`,
+        }),
+      );
+      return;
+    }
+
     const { summary, message, deleted, financeResult } = await applySubscriptionAction(repo, payload);
 
     res.statusCode = 200;

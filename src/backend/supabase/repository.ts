@@ -985,6 +985,12 @@ export class SupabaseRepository
       trialDay7SentAt: m.trial_day7_sent_at
         ? new Date(m.trial_day7_sent_at).getTime()
         : null,
+      renewalDay2SentAt: m.renewal_day2_sent_at
+        ? new Date(m.renewal_day2_sent_at).getTime()
+        : null,
+      renewalDay1SentAt: m.renewal_day1_sent_at
+        ? new Date(m.renewal_day1_sent_at).getTime()
+        : null,
     };
   }
 
@@ -1000,6 +1006,40 @@ export class SupabaseRepository
       const { ownerId: _ownerId, ...m } = this.mapMerchantRow(r);
       return m;
     });
+  }
+
+  async getActiveMerchants(): Promise<Merchant[]> {
+    const res = await fetch(
+      `${this.baseUrl}/rest/v1/merchants?subscription_status=eq.ACTIVE&status=eq.ACTIVE&select=*`,
+      { headers: this.headers },
+    );
+    if (!res.ok) return [];
+    const rows = (await res.json()) as any[];
+    if (!Array.isArray(rows)) return [];
+    return rows.map((r) => {
+      const { ownerId: _ownerId, ...m } = this.mapMerchantRow(r);
+      return m;
+    });
+  }
+
+  async recordRenewalNoticeSent(
+    merchantId: string,
+    noticeType: 'DAY_2' | 'DAY_1',
+    timestampIso: string = new Date().toISOString(),
+  ): Promise<void> {
+    const field = noticeType === 'DAY_2' ? 'renewal_day2_sent_at' : 'renewal_day1_sent_at';
+    const res = await fetch(
+      `${this.baseUrl}/rest/v1/merchants?id=eq.${encodeURIComponent(merchantId)}`,
+      {
+        method: 'PATCH',
+        headers: this.headers,
+        body: JSON.stringify({ [field]: timestampIso }),
+      },
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.warn(`No se pudo registrar ${field} en merchants (${res.status}): ${errText}`);
+    }
   }
 
   async recordTrialNoticeSent(
@@ -1257,6 +1297,8 @@ export class SupabaseRepository
       plan_id?: string;
       acquisition_channel?: string | null;
       sales_agent_id?: string | null;
+      renewal_day2_sent_at?: string | null;
+      renewal_day1_sent_at?: string | null;
       updated_at?: string;
     },
   ): Promise<AdminMerchantRow | null> {
@@ -1271,11 +1313,15 @@ export class SupabaseRepository
 
     if (!res.ok) {
       const errText = await res.text();
-      // Si la columna plan_id aún no existe en Supabase (PGRST204), reintentamos sin plan_id
-      // para no romper la operación administrativa ni causar error 500 en la UI.
-      if (updates.plan_id && errText.includes('plan_id')) {
+      if (
+        (updates.plan_id && errText.includes('plan_id')) ||
+        errText.includes('renewal_day2_sent_at') ||
+        errText.includes('renewal_day1_sent_at')
+      ) {
         const fallbackUpdates = { ...updates };
-        delete fallbackUpdates.plan_id;
+        if (errText.includes('plan_id')) delete fallbackUpdates.plan_id;
+        if (errText.includes('renewal_day2_sent_at')) delete fallbackUpdates.renewal_day2_sent_at;
+        if (errText.includes('renewal_day1_sent_at')) delete fallbackUpdates.renewal_day1_sent_at;
         const retryRes = await fetch(
           `${this.baseUrl}/rest/v1/merchants?id=eq.${encodeURIComponent(merchantId)}`,
           {
@@ -1289,7 +1335,7 @@ export class SupabaseRepository
           if (Array.isArray(retryUpdated) && retryUpdated.length > 0) {
             return {
               ...retryUpdated[0],
-              plan_id: updates.plan_id,
+              ...(updates.plan_id ? { plan_id: updates.plan_id } : {}),
             } as AdminMerchantRow;
           }
         }
@@ -1571,6 +1617,8 @@ export class SupabaseRepository
       subscription_ends_at: iso,
       subscription_expires_at: iso,
       status: 'ACTIVE',
+      renewal_day2_sent_at: null,
+      renewal_day1_sent_at: null,
       updated_at: new Date(nowMs).toISOString(),
     };
 

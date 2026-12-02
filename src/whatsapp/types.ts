@@ -113,6 +113,19 @@ export interface TrialReminderOptions {
 }
 
 /**
+ * Parámetros para recordatorios preventivos de renovación de suscripción activa (-2 días / -1 día).
+ */
+export interface RenewalReminderOptions {
+  storeName?: string;
+  planName: string;
+  amountCop: number;
+  daysRemaining: number;
+  dueDateLabel: string;
+  referenceCode?: string;
+  nequiKey?: string;
+}
+
+/**
  * Abstracción de cliente HTTP para desacoplar de bibliotecas externas (fetch, axios, got).
  */
 export interface HttpResponseData<T = any> {
@@ -179,11 +192,19 @@ export interface IWhatsAppCloudApiClient {
   ): Promise<WhatsAppSendResult>;
 
   /**
-   * Envía recordatorio preventivo al dueño antes del vencimiento del período de prueba (Día 5 o Día 7).
+   * Envía recordatorio preventivo al dueño antes del vencimiento del período de prueba (Día 5, 6 o 7).
    */
   sendTrialReminder(
     to: string,
     options: TrialReminderOptions,
+  ): Promise<WhatsAppSendResult>;
+
+  /**
+   * Envía recordatorio preventivo al dueño 2 días o 1 día antes del vencimiento de su suscripción paga.
+   */
+  sendRenewalReminder?(
+    to: string,
+    options: RenewalReminderOptions,
   ): Promise<WhatsAppSendResult>;
 
   /**

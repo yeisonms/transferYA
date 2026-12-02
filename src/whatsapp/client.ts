@@ -12,6 +12,7 @@ import type {
   IWhatsAppCloudApiClient,
   PaymentAlertOptions,
   RenewalConfirmationOptions,
+  RenewalReminderOptions,
   SubscriptionNoticeOptions,
   TrialReminderOptions,
   TrialWelcomeOptions,
@@ -496,6 +497,73 @@ export class WhatsAppCloudApiClient implements IWhatsAppCloudApiClient {
     let templateResult = await this.sendTemplate(to, templateName, components, 'es_CO');
     if (!templateResult.success) {
       templateResult = await this.sendTemplate(to, templateName, components, 'es');
+    }
+
+    if (templateResult.success) {
+      return {
+        ...templateResult,
+        deliveryMode: 'template',
+      };
+    }
+
+    const textResult = await this.sendTextMessage(to, text);
+    if (textResult.success) {
+      return {
+        ...textResult,
+        deliveryMode: 'text_fallback',
+        templateError: `${templateResult.error}: ${templateResult.message}`,
+      };
+    }
+
+    return templateResult;
+  }
+
+  async sendRenewalReminder(
+    to: string,
+    options: RenewalReminderOptions,
+  ): Promise<WhatsAppSendResult> {
+    const storeName = options.storeName || 'tu comercio';
+    const formattedAmount = formatCopCurrency(options.amountCop);
+    const planLabel = `${options.planName} (${formattedAmount})`;
+    const timingLabel =
+      options.daysRemaining <= 1
+        ? `mañana (${options.dueDateLabel})`
+        : `en ${options.daysRemaining} días (${options.dueDateLabel})`;
+    const nequiKey = options.nequiKey || '0093690505';
+    const paymentInstruction = options.referenceCode
+      ? `Ref ${options.referenceCode} - Llave Nequi ${nequiKey}`
+      : `Llave Nequi ${nequiKey}`;
+
+    const text =
+      `🔔 *Recordatorio de Renovación — TransferYA* (${storeName})\n\n` +
+      `Hola, tu *${planLabel}* vence *${timingLabel}*.\n\n` +
+      `Para que tus cajeros nunca se queden sin confirmaciones por WhatsApp, renueva a tiempo transfiriendo *${formattedAmount}* a *${paymentInstruction}* o ingresando a https://www.transferya.app ⚡`;
+
+    const components: TemplateComponent[] = [
+      {
+        type: 'body',
+        parameters: [
+          { type: 'text', text: storeName },
+          { type: 'text', text: planLabel },
+          { type: 'text', text: timingLabel },
+          { type: 'text', text: paymentInstruction },
+        ],
+      },
+    ];
+
+    let templateResult = await this.sendTemplate(
+      to,
+      'transferya_renewal_reminder_v1',
+      components,
+      'es_CO',
+    );
+    if (!templateResult.success) {
+      templateResult = await this.sendTemplate(
+        to,
+        'transferya_renewal_reminder_v1',
+        components,
+        'es',
+      );
     }
 
     if (templateResult.success) {

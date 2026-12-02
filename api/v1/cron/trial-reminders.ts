@@ -48,14 +48,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       whatsappClient,
     });
 
-    const result = await nurtureService.evaluateAllTrialMerchants();
+    const [trialResult, renewalResult] = await Promise.all([
+      nurtureService.evaluateAllTrialMerchants(),
+      nurtureService.evaluateAllActiveRenewals(),
+    ]);
 
     res.statusCode = 200;
     res.end(
       JSON.stringify({
         success: true,
-        message: 'Recordatorios de prueba evaluados exitosamente',
-        ...result,
+        message: 'Recordatorios de prueba y renovaciones preventivas evaluados exitosamente',
+        ...trialResult,
+        renewalReminders: renewalResult,
       }),
     );
   } catch (error: any) {

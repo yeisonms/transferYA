@@ -5,7 +5,10 @@ import type { IWhatsAppCloudApiClient } from '../../../whatsapp/types.js';
 
 class MockTrialNurtureRepository implements ITrialNurtureRepository {
   public merchants = new Map<string, Merchant>();
+  public pendingInvoices = new Map<string, { reference_code: string; amount_cop?: number }>();
+  public createdInvoices: Array<{ merchantId: string; amountCop?: number; reference_code: string }> = [];
   public recordedNotices: Array<{ merchantId: string; noticeType: string; timestampIso?: string }> = [];
+  public recordedRenewalNotices: Array<{ merchantId: string; noticeType: string; timestampIso?: string }> = [];
 
   async getMerchantById(merchantId: string): Promise<Merchant | null> {
     return this.merchants.get(merchantId) ?? null;
@@ -15,6 +18,38 @@ class MockTrialNurtureRepository implements ITrialNurtureRepository {
     return Array.from(this.merchants.values()).filter(
       (m) => m.subscriptionStatus === 'TRIAL',
     );
+  }
+
+  async getActiveMerchants(): Promise<Merchant[]> {
+    return Array.from(this.merchants.values()).filter(
+      (m) => m.subscriptionStatus === 'ACTIVE' && m.status === 'ACTIVE',
+    );
+  }
+
+  async getPendingInvoiceForMerchant(merchantId: string) {
+    return this.pendingInvoices.get(merchantId) ?? null;
+  }
+
+  async createInvoice(input: { merchantId: string; amountCop?: number }) {
+    const ref = `TY-${1000 + this.createdInvoices.length}`;
+    const rec = { merchantId: input.merchantId, amountCop: input.amountCop, reference_code: ref };
+    this.createdInvoices.push(rec);
+    this.pendingInvoices.set(input.merchantId, { reference_code: ref, amount_cop: input.amountCop });
+    return { reference_code: ref };
+  }
+
+  async recordRenewalNoticeSent(
+    merchantId: string,
+    noticeType: 'DAY_2' | 'DAY_1',
+    timestampIso?: string,
+  ): Promise<void> {
+    this.recordedRenewalNotices.push({ merchantId, noticeType, timestampIso });
+    const current = this.merchants.get(merchantId);
+    if (current) {
+      const ts = timestampIso ? new Date(timestampIso).getTime() : Date.now();
+      if (noticeType === 'DAY_2') current.renewalDay2SentAt = ts;
+      if (noticeType === 'DAY_1') current.renewalDay1SentAt = ts;
+    }
   }
 
   async recordTrialNoticeSent(
@@ -47,6 +82,9 @@ describe('TrialNurtureService — Acompañamiento, Bienvenida y Recordatorios de
       sendRenewalConfirmation: vi.fn().mockResolvedValue({ success: true, messageId: 'wamid.RENEW_1' }),
       sendTrialWelcome: vi.fn().mockResolvedValue({ success: true, messageId: 'wamid.WELCOME_1' }),
       sendTrialReminder: vi.fn().mockResolvedValue({ success: true, messageId: 'wamid.REMINDER_1' }),
+      sendRenewalReminder: vi
+        .fn()
+        .mockResolvedValue({ success: true, messageId: 'wamid.RENEWAL_REM_1', deliveryMode: 'template' }),
     };
   });
 
@@ -419,6 +457,62 @@ describe('TrialNurtureService — Acompañamiento, Bienvenida y Recordatorios de
       const manualRes = await service.dispatchManualTrialNotice(merchant.id, 'WELCOME');
       expect(manualRes.usedTextFallback).toBe(true);
       expect(repository.recordedNotices).toHaveLength(0);
+    });
+  });
+
+  describe('6. Recordatorios Preventivos de Renovación (-2 días y -1 día para cuentas ACTIVE)', () => {
+    it('envía aviso -2 días y -1 día generando pre-factura PENDING y respetando ciclos posteriores', async () => {
+      const mActive: Merchant = {
+        id: 'm_active_renew',
+        name: 'Ferretería Norte',
+        status: 'ACTIVE',
+        subscriptionStatus: 'ACTIVE',
+        planId: 'negocio',
+        subscriptionEndsAt: now + 46 * 3600_000, // Quedan 46 horas (2 días antes)
+        billingPhone: '+573113654315',
+        // Simular aviso viejo del mes pasado (hace 28 días) que no debe bloquear el ciclo actual
+        renewalDay2SentAt: now - 28 * 86_400_000,
+        createdAt: now - 30 * 86_400_000,
+      };
+      repository.merchants.set(mActive.id, mActive);
+
+      const service = new TrialNurtureService({
+        repository,
+        whatsappClient: mockWhatsappClient,
+        nowProvider: () => now,
+      });
+
+      const resAll2 = await service.evaluateAllActiveRenewals();
+      expect(resAll2.processed).toBe(1);
+      expect(resAll2.sentDay2).toBe(1);
+      expect(resAll2.sentDay1).toBe(0);
+      expect(repository.createdInvoices).toHaveLength(1);
+      expect(mockWhatsappClient.sendRenewalReminder).toHaveBeenCalledWith(
+        '+573113654315',
+        expect.objectContaining({
+          storeName: 'Ferretería Norte',
+          planName: 'Plan Negocio',
+          amountCop: 49900,
+          daysRemaining: 2,
+          referenceCode: 'TY-1000',
+        }),
+      );
+
+      // Re-evaluación en el mismo ciclo de -2d no debe duplicar
+      const dupRes = await service.evaluateMerchantRenewal(mActive);
+      expect(dupRes.sent).toBe(false);
+
+      // Al avanzar 28 horas (quedan 18 horas -> -1 día) reutiliza la factura TY-1000 y envía DAY_1
+      const serviceDay1 = new TrialNurtureService({
+        repository,
+        whatsappClient: mockWhatsappClient,
+        nowProvider: () => now + 28 * 3600_000,
+      });
+      const resDay1 = await serviceDay1.evaluateMerchantRenewal(mActive);
+      expect(resDay1.sent).toBe(true);
+      expect(resDay1.step).toBe('DAY_1');
+      expect(repository.createdInvoices).toHaveLength(1);
+      expect(mockWhatsappClient.sendRenewalReminder).toHaveBeenCalledTimes(2);
     });
   });
 });

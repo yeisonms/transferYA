@@ -555,17 +555,27 @@ export class PaymentProcessingPipeline {
           },
         );
 
-        // Evaluar oportunamente nutrición de prueba (Trial Day 5 / Day 7) si aplica
-        if (
-          routeResult.merchant.subscriptionStatus === 'TRIAL' &&
-          this.deps.trialNurtureService &&
-          typeof this.deps.trialNurtureService.evaluateMerchantTrial === 'function'
-        ) {
-          this.deps.trialNurtureService
-            .evaluateMerchantTrial(routeResult.merchant)
-            .catch((err: any) => {
-              console.warn('Advertencia evaluando recordatorio de trial en pipeline:', err);
-            });
+        // Evaluar oportunamente nutrición Trial (D5/D6/D7) o recordatorio preventivo de renovación (-2d/-1d)
+        if (this.deps.trialNurtureService) {
+          if (
+            routeResult.merchant.subscriptionStatus === 'TRIAL' &&
+            typeof this.deps.trialNurtureService.evaluateMerchantTrial === 'function'
+          ) {
+            this.deps.trialNurtureService
+              .evaluateMerchantTrial(routeResult.merchant)
+              .catch((err: any) => {
+                console.warn('Advertencia evaluando recordatorio de trial en pipeline:', err);
+              });
+          } else if (
+            routeResult.merchant.subscriptionStatus === 'ACTIVE' &&
+            typeof this.deps.trialNurtureService.evaluateMerchantRenewal === 'function'
+          ) {
+            this.deps.trialNurtureService
+              .evaluateMerchantRenewal(routeResult.merchant)
+              .catch((err: any) => {
+                console.warn('Advertencia evaluando recordatorio de renovación en pipeline:', err);
+              });
+          }
         }
 
         // Despacho Web Push con await acotado (evita que Vercel Serverless mate la promesa antes de enviar a FCM)
@@ -668,17 +678,27 @@ export class PaymentProcessingPipeline {
           },
         );
 
-        // Evaluar oportunamente nutrición de prueba (Trial Day 5 / Day 7) si aplica
-        if (
-          routeResult.merchant.subscriptionStatus === 'TRIAL' &&
-          this.deps.trialNurtureService &&
-          typeof this.deps.trialNurtureService.evaluateMerchantTrial === 'function'
-        ) {
-          this.deps.trialNurtureService
-            .evaluateMerchantTrial(routeResult.merchant)
-            .catch((err: any) => {
-              console.warn('Advertencia evaluando recordatorio de trial en pipeline:', err);
-            });
+        // Evaluar oportunamente nutrición Trial (D5/D6/D7) o recordatorio preventivo de renovación (-2d/-1d)
+        if (this.deps.trialNurtureService) {
+          if (
+            routeResult.merchant.subscriptionStatus === 'TRIAL' &&
+            typeof this.deps.trialNurtureService.evaluateMerchantTrial === 'function'
+          ) {
+            this.deps.trialNurtureService
+              .evaluateMerchantTrial(routeResult.merchant)
+              .catch((err: any) => {
+                console.warn('Advertencia evaluando recordatorio de trial en pipeline:', err);
+              });
+          } else if (
+            routeResult.merchant.subscriptionStatus === 'ACTIVE' &&
+            typeof this.deps.trialNurtureService.evaluateMerchantRenewal === 'function'
+          ) {
+            this.deps.trialNurtureService
+              .evaluateMerchantRenewal(routeResult.merchant)
+              .catch((err: any) => {
+                console.warn('Advertencia evaluando recordatorio de renovación en pipeline:', err);
+              });
+          }
         }
 
         // Despacho Web Push con await acotado (evita que Vercel Serverless mate la promesa antes de enviar a FCM)

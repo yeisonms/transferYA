@@ -114,6 +114,8 @@ function mapRowToSummary(
     trialDay5SentAt: row.trial_day5_sent_at ? new Date(row.trial_day5_sent_at).getTime() : null,
     trialDay6SentAt: row.trial_day6_sent_at ? new Date(row.trial_day6_sent_at).getTime() : null,
     trialDay7SentAt: row.trial_day7_sent_at ? new Date(row.trial_day7_sent_at).getTime() : null,
+    renewalDay2SentAt: row.renewal_day2_sent_at ? new Date(row.renewal_day2_sent_at).getTime() : null,
+    renewalDay1SentAt: row.renewal_day1_sent_at ? new Date(row.renewal_day1_sent_at).getTime() : null,
     createdAt: new Date(row.created_at).getTime(),
   };
 }
@@ -227,6 +229,8 @@ export async function applySubscriptionAction(
       updates.subscription_expires_at = iso;
       updates.status = 'ACTIVE';
       updates.plan_id = targetPlanId;
+      updates.renewal_day2_sent_at = null;
+      updates.renewal_day1_sent_at = null;
 
       const planName =
         targetPlanId === 'pro'
@@ -308,6 +312,8 @@ export async function applySubscriptionAction(
       updates.subscription_expires_at = iso;
       updates.status = 'ACTIVE';
       updates.plan_id = targetPlanId;
+      updates.renewal_day2_sent_at = null;
+      updates.renewal_day1_sent_at = null;
 
       const planName =
         targetPlanId === 'pro'
