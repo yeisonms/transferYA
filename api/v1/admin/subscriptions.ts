@@ -171,7 +171,9 @@ export default async function handler(
           merchant: merchantSummary,
           merchantId: payload.merchantId,
           trialResult: trialRes,
-          message: `WhatsApp Trial (${trialRes.step}) enviado a ${trialRes.phone} (ID: ${trialRes.messageId || 'OK'}).`,
+          message: trialRes.usedTextFallback
+            ? `⚠️ Falta plantilla aprobada en Meta (${trialRes.templateError || '132001'}). Enviado solo como texto libre a ${trialRes.phone}: solo llega si ese número escribió al bot en las últimas 24h.`
+            : `WhatsApp Trial (${trialRes.step}) enviado vía plantilla a ${trialRes.phone} (ID: ${trialRes.messageId || 'OK'}).`,
         }),
       );
       return;

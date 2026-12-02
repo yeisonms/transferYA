@@ -72,13 +72,17 @@ export class TrialNurtureService {
         trialDays: 7,
       });
 
-      if (res.success) {
+      if (res.success && res.deliveryMode !== 'text_fallback') {
         await this.deps.repository.recordTrialNoticeSent(
           merchantId,
           'WELCOME',
           new Date(this.nowProvider()).toISOString(),
         );
         return true;
+      }
+      if (res.success && res.deliveryMode === 'text_fallback') {
+        console.warn('Bienvenida Trial enviada solo como texto libre (falta plantilla aprobada en Meta):', res.templateError);
+        return false;
       }
       console.warn('Meta WhatsApp rechazó bienvenida Trial:', res);
     } catch (err) {
@@ -126,7 +130,7 @@ export class TrialNurtureService {
           minPriceCop: 29900,
           step: 'DAY_5',
         });
-        if (res.success) {
+        if (res.success && res.deliveryMode !== 'text_fallback') {
           await this.deps.repository.recordTrialNoticeSent(
             merchant.id,
             'DAY_5',
@@ -152,7 +156,7 @@ export class TrialNurtureService {
           minPriceCop: 29900,
           step: 'DAY_6',
         });
-        if (res.success) {
+        if (res.success && res.deliveryMode !== 'text_fallback') {
           await this.deps.repository.recordTrialNoticeSent(
             merchant.id,
             'DAY_6',
@@ -178,7 +182,7 @@ export class TrialNurtureService {
           minPriceCop: 29900,
           step: 'DAY_7',
         });
-        if (res.success) {
+        if (res.success && res.deliveryMode !== 'text_fallback') {
           await this.deps.repository.recordTrialNoticeSent(
             merchant.id,
             'DAY_7',
@@ -206,6 +210,8 @@ export class TrialNurtureService {
     step: TrialNoticeStep;
     phone: string;
     messageId?: string;
+    usedTextFallback?: boolean;
+    templateError?: string;
     errorDetails?: string;
   }> {
     const merchant = await this.resolveMerchant(merchantId);
@@ -247,16 +253,21 @@ export class TrialNurtureService {
           });
 
     if (res.success) {
-      await this.deps.repository.recordTrialNoticeSent(
-        merchantId,
-        step,
-        new Date(now).toISOString(),
-      );
+      const usedTextFallback = res.deliveryMode === 'text_fallback';
+      if (!usedTextFallback) {
+        await this.deps.repository.recordTrialNoticeSent(
+          merchantId,
+          step,
+          new Date(now).toISOString(),
+        );
+      }
       return {
         sent: true,
         step,
         phone: ownerPhone,
         messageId: res.messageId,
+        usedTextFallback,
+        templateError: res.templateError,
       };
     }
 

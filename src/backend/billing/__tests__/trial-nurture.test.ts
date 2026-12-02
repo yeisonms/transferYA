@@ -381,5 +381,44 @@ describe('TrialNurtureService — Acompañamiento, Bienvenida y Recordatorios de
       expect(day6Res.sent).toBe(true);
       expect(day6Res.step).toBe('DAY_6');
     });
+
+    it('no marca como confirmada la bienvenida si Meta solo aceptó fallback de texto sin plantilla aprobada', async () => {
+      const merchant: Merchant = {
+        id: 'm_fallback_only',
+        name: 'Comercio Sin Plantilla',
+        status: 'ACTIVE',
+        subscriptionStatus: 'TRIAL',
+        subscriptionEndsAt: now + 7 * 86_400_000,
+        billingPhone: '+573113654315',
+        createdAt: now,
+      };
+      repository.merchants.set(merchant.id, merchant);
+      vi.mocked(mockWhatsappClient.sendTrialWelcome).mockResolvedValueOnce({
+        success: true,
+        messageId: 'wamid.FALLBACK_ONLY',
+        deliveryMode: 'text_fallback',
+        templateError: 'BAD_REQUEST: template not found',
+      });
+
+      const service = new TrialNurtureService({
+        repository,
+        whatsappClient: mockWhatsappClient,
+        nowProvider: () => now,
+      });
+
+      const autoSent = await service.sendWelcomeIfEligible(merchant.id);
+      expect(autoSent).toBe(false);
+      expect(repository.recordedNotices).toHaveLength(0);
+
+      vi.mocked(mockWhatsappClient.sendTrialWelcome).mockResolvedValueOnce({
+        success: true,
+        messageId: 'wamid.FALLBACK_ONLY_2',
+        deliveryMode: 'text_fallback',
+        templateError: 'BAD_REQUEST: template not found',
+      });
+      const manualRes = await service.dispatchManualTrialNotice(merchant.id, 'WELCOME');
+      expect(manualRes.usedTextFallback).toBe(true);
+      expect(repository.recordedNotices).toHaveLength(0);
+    });
   });
 });

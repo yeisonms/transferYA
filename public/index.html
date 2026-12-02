@@ -11511,7 +11511,7 @@
           if (idx >= 0) adminMerchants[idx] = data.merchant;
           renderAdminMerchantsList();
         }
-        showToast(data.message);
+        showToast(data.message, Boolean(data.trialResult?.usedTextFallback));
       } catch (err) {
         showToast("Error de red enviando seguimiento WhatsApp Trial.", true);
       }

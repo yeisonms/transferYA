@@ -7,6 +7,8 @@ export type WhatsAppSendResult =
   | {
       success: true;
       messageId: string;
+      deliveryMode?: 'template' | 'text_fallback';
+      templateError?: string;
     }
   | {
       success: false;

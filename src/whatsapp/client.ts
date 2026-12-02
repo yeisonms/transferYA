@@ -434,12 +434,19 @@ export class WhatsAppCloudApiClient implements IWhatsAppCloudApiClient {
     }
 
     if (templateResult.success) {
-      return templateResult;
+      return {
+        ...templateResult,
+        deliveryMode: 'template',
+      };
     }
 
     const textResult = await this.sendTextMessage(to, text);
     if (textResult.success) {
-      return textResult;
+      return {
+        ...textResult,
+        deliveryMode: 'text_fallback',
+        templateError: `${templateResult.error}: ${templateResult.message}`,
+      };
     }
 
     return templateResult;
@@ -492,12 +499,19 @@ export class WhatsAppCloudApiClient implements IWhatsAppCloudApiClient {
     }
 
     if (templateResult.success) {
-      return templateResult;
+      return {
+        ...templateResult,
+        deliveryMode: 'template',
+      };
     }
 
     const textResult = await this.sendTextMessage(to, text);
     if (textResult.success) {
-      return textResult;
+      return {
+        ...textResult,
+        deliveryMode: 'text_fallback',
+        templateError: `${templateResult.error}: ${templateResult.message}`,
+      };
     }
 
     return templateResult;
