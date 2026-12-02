@@ -77,8 +77,12 @@ describe('Generador automático de filtros Gmail (.xml)', () => {
     expect(escapeXmlValue(`a & b < c > d 'e' "f"`)).toBe(
       'a &amp; b &lt; c &gt; d &apos;e&apos; &quot;f&quot;',
     );
-    expect(GMAIL_SETTINGS_URLS.forwarding).toContain('#settings/fwdandpop');
-    expect(GMAIL_SETTINGS_URLS.filters).toContain('#settings/filters');
+    expect(GMAIL_SETTINGS_URLS.forwarding).toBe(
+      'https://mail.google.com/mail/#settings/general',
+    );
+    expect(GMAIL_SETTINGS_URLS.filters).toBe(
+      'https://mail.google.com/mail/#settings/filters',
+    );
   });
 
   it('public/index.html integra el botón de descarga XML y el script principal es sintácticamente válido', () => {
@@ -86,10 +90,9 @@ describe('Generador automático de filtros Gmail (.xml)', () => {
     const html = readFileSync(htmlPath, 'utf-8');
 
     expect(html).toContain('downloadGmailFilterXml()');
-    expect(html).toContain('https://mail.google.com/mail/u/0/#settings/filters');
-    expect(html).toContain(
-      'https://mail.google.com/mail/u/0/#settings/fwdandpop',
-    );
+    expect(html).toContain('https://mail.google.com/mail/#settings/filters');
+    expect(html).toContain('https://mail.google.com/mail/#settings/general');
+    expect(html).not.toContain('#settings/fwdandpop');
 
     // Extraer el bloque principal de script (el más grande) y compilarlo con new Function para prevenir SyntaxError
     const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];

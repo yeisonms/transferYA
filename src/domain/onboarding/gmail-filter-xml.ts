@@ -19,8 +19,8 @@ export const GMAIL_PAYMENT_SENDERS_QUERY =
   '(nequi.com OR nequi.com.co OR notificacionesbancolombia.com OR bancolombia.com.co)';
 
 export const GMAIL_SETTINGS_URLS = {
-  forwarding: 'https://mail.google.com/mail/u/0/#settings/fwdandpop',
-  filters: 'https://mail.google.com/mail/u/0/#settings/filters',
+  forwarding: 'https://mail.google.com/mail/#settings/general',
+  filters: 'https://mail.google.com/mail/#settings/filters',
 } as const;
 
 const EMAIL_REGEX = /^[^\s@<>'"]+@[^\s@<>'"]+\.[^\s@<>'"]+$/;
