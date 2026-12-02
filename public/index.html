@@ -11207,10 +11207,35 @@
           showToast("Lista de comercios actualizada.");
         }
       } catch (err) {
-        showToast("Error de conexión consultando Super-Admin API", true);
+        console.error("[loadAdminMerchants] Error:", err);
+        showToast(err?.message ? `Error cargando comercios: ${err.message}` : "Error de conexión consultando Super-Admin API", true);
       } finally {
         if (refreshIcon) refreshIcon.classList.remove("animate-spin");
       }
+    }
+
+    function updateAdminMetrics() {
+      const total = adminMerchants.length;
+      let active = 0;
+      let trial = 0;
+      let pastDue = 0;
+
+      adminMerchants.forEach((m) => {
+        const st = m.effectiveSubscriptionStatus;
+        if (st === "ACTIVE") active++;
+        else if (st === "TRIAL") trial++;
+        else if (st === "PAST_DUE" || st === "SUSPENDED") pastDue++;
+      });
+
+      const elTot = document.getElementById("adminMetricTotal");
+      const elAct = document.getElementById("adminMetricActive");
+      const elTri = document.getElementById("adminMetricTrial");
+      const elPas = document.getElementById("adminMetricPastDue");
+
+      if (elTot) elTot.textContent = total;
+      if (elAct) elAct.textContent = active;
+      if (elTri) elTri.textContent = trial;
+      if (elPas) elPas.textContent = pastDue;
     }
 
     function setAdminFilter(filter) {
@@ -12082,6 +12107,7 @@
         const data = await res.json();
         if (Array.isArray(data.merchants)) {
           adminMerchants = data.merchants;
+          if (typeof updateAdminMetrics === "function") updateAdminMetrics();
           renderAdminMerchantsList();
         }
         adminFinanceAgents = data.agents || [];
