@@ -1350,6 +1350,7 @@
       #turnClosingModal,
       #securityPrivacyModal,
       #gmailGuideModal,
+      #assistedSetupModal,
       #forgotPasswordModal,
       #resetPasswordModal,
       #changePasswordModal,
@@ -3181,6 +3182,10 @@
                   class="px-3.5 py-2.5 rounded-xl bg-ty-surface border border-ty-border hover:border-sky-500/50 text-xs text-sky-400 font-semibold transition-all flex items-center justify-center gap-1.5">
                   <span>Abrir Filtros en Gmail ↗</span>
                 </a>
+                <button type="button" onclick="openAssistedSetupModal('gmail_pc')"
+                  class="px-3 py-2.5 rounded-xl bg-ty-surface border border-ty-border hover:border-emerald-500/50 text-xs text-ty-muted hover:text-white font-semibold transition-all flex items-center justify-center gap-1.5">
+                  <span>📹 Ayuda en vivo</span>
+                </button>
               </div>
             </div>
           </div>
@@ -4443,20 +4448,59 @@
                 <span>Copiar URL</span>
               </button>
             </div>
-            <div class="flex items-center justify-between gap-2 pt-0.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <span class="text-[10px] text-ty-muted">Revisa en <em>Ajustes &rarr; Apps &rarr; Mensajes</em> tener apagado <strong>Filtrar desconocidos</strong>.</span>
-              <button type="button" onclick="testIosWebhookConnection()" id="testIosWebhookBtn"
-                class="px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[10.5px] font-semibold text-emerald-300 transition-all shrink-0">
-                🧪 Verificar enlace
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="closePairingModal(); openGmailGuideModal();"
+                  class="px-2.5 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-[10.5px] font-semibold text-sky-300 transition-all">
+                  📧 Filtro Gmail (.xml)
+                </button>
+                <button type="button" onclick="testIosWebhookConnection()" id="testIosWebhookBtn"
+                  class="px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[10.5px] font-semibold text-emerald-300 transition-all">
+                  🧪 Verificar enlace
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bloque 1-Clic: Atajo Maestro de iCloud (visible automáticamente al configurar IOS_SHORTCUT_ICLOUD_URL) -->
+          <div id="iosShortcutOneClickBox" class="hidden p-3 rounded-xl bg-orange-500/15 border border-orange-500/40 space-y-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold text-white">⚡ Atajo TransferYA Preconfigurado (1 Clic)</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase font-bold">Recomendado</span>
+                </div>
+                <p class="text-[11px] text-orange-100/90 leading-snug">
+                  Copia tu URL automáticamente y abre el Atajo en iCloud. Cuando tu iPhone pregunte, solo pega tu URL y listo.
+                </p>
+              </div>
+              <button type="button" onclick="handleIosShortcutOneClick()" id="btnInstallIosShortcut"
+                class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-bold text-xs uppercase tracking-wide transition-all flex items-center justify-center gap-1.5 shrink-0 shadow-sm">
+                <span>⚡ Instalar Atajo (iCloud) ↗</span>
               </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-1">
+              <div class="p-2 rounded-lg bg-black/35 border border-orange-500/25 text-orange-100 leading-snug">
+                <strong class="text-orange-300">Paso A:</strong> Pulsa <strong>Instalar Atajo</strong> arriba, toca <em>Agregar atajo</em> y pega tu URL cuando iOS lo solicite.
+              </div>
+              <div class="p-2 rounded-lg bg-black/35 border border-orange-500/25 text-orange-100 leading-snug">
+                <strong class="text-orange-300">Paso B:</strong> En <em>Atajos &rarr; Automatización &rarr; + &rarr; Mensaje</em> (contiene <code class="text-orange-300 font-bold">recib</code>, <strong>Ejecutar inmediatamente</strong>), agrega 1 sola acción: <strong>Ejecutar atajo &rarr; TransferYA</strong> con entrada <strong>Mensaje</strong>.
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- 4 Pasos Exactos de Configuración en iOS 18 / iOS 26 -->
-        <div class="space-y-2">
-          <div class="text-[11px] font-mono font-bold text-ty-muted uppercase tracking-wider flex items-center gap-1.5">
-            <span>⚡ 2. Configura la app "Atajos" en tu iPhone (iOS 18 / iOS 26)</span>
+        <!-- 4 Pasos Exactos de Configuración Manual en iOS 18 / iOS 26 -->
+        <div id="iosManualStepsSection" class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[11px] font-mono font-bold text-ty-muted uppercase tracking-wider flex items-center gap-1.5">
+              <span id="iosManualStepsHeading">⚡ 2. Configura la app "Atajos" en tu iPhone (iOS 18 / iOS 26)</span>
+            </div>
+            <button type="button" onclick="closePairingModal(); openAssistedSetupModal('iphone');"
+              class="text-[10.5px] font-semibold text-orange-300 hover:text-orange-200 underline shrink-0">
+              ¿Te ayudamos en 10 min?
+            </button>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -4564,6 +4608,10 @@
         <button type="button" onclick="openSecurityPrivacyModal('apk-install')"
           class="text-[10px] font-mono text-ty-muted hover:text-ty-emerald flex items-center justify-center gap-1 mx-auto transition-colors">
           <span>🛡️ ¿Por qué Android pide permisos especiales? Ver Garantía</span>
+        </button>
+        <button type="button" onclick="closePairingModal(); openAssistedSetupModal();"
+          class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center justify-center gap-1.5 mx-auto pt-1 transition-colors">
+          <span>📹 ¿Prefieres que lo configuremos contigo en 10 min gratis? Solicitar Instalación Asistida &rarr;</span>
         </button>
       </div>
     </div>
@@ -5589,7 +5637,36 @@
           </div>
         </div>
 
-        <!-- Tarjeta 4: Soporte Técnico Directo (WhatsApp) -->
+        <!-- Tarjeta 4: Instalación Asistida Remota Gratis (10 min) -->
+        <div class="p-4 sm:p-5 rounded-xl bg-gradient-to-r from-emerald-500/10 via-ty-surface to-sky-500/10 border border-emerald-500/35 transition-all space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h4 class="font-bold text-white text-sm">Instalación Asistida Remota (10 min)</h4>
+                  <span class="px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">Gratis</span>
+                </div>
+                <span class="text-[10px] font-mono text-emerald-400">ANDROID · IPHONE · CORREO GMAIL (.XML)</span>
+              </div>
+            </div>
+          </div>
+          <p class="text-ty-muted leading-relaxed pl-10">
+            ¿Prefieres dejarlo funcionando en vivo con un asesor de MurSat Solutions? Te guiamos por <strong class="text-white">WhatsApp Compartir Pantalla</strong> (sin instalar nada) o asistencia remota segura en menos de 10 minutos.
+          </p>
+          <div class="flex flex-wrap items-center gap-2 pl-10 pt-1">
+            <button type="button" onclick="closeHelpCenterModal(); openAssistedSetupModal();"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition-all shadow-sm">
+              <span>📹 Solicitar Instalación Asistida</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tarjeta 5: Soporte Técnico Directo (WhatsApp) -->
         <div class="p-4 sm:p-5 rounded-xl bg-ty-surface border border-ty-border transition-all space-y-3">
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-2.5">
@@ -5630,6 +5707,127 @@
           class="w-full sm:w-auto px-6 py-2 rounded-xl bg-ty-emerald text-black font-bold font-mono text-xs uppercase tracking-wider hover:brightness-110 shadow-[0_0_15px_rgba(0,210,106,0.3)] transition-all">
           Cerrar
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- MODAL: INSTALACIÓN ASISTIDA REMOTA (10 MIN GRATIS — MURSAT) -->
+  <!-- ================================================================== -->
+  <div id="assistedSetupModal" onclick="if(event.target === this) closeAssistedSetupModal()"
+    class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div
+      class="bg-ty-surface-low border border-ty-border rounded-2xl max-w-2xl w-full p-5 sm:p-7 space-y-5 relative shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
+      <button onclick="closeAssistedSetupModal()"
+        class="absolute top-4 right-4 text-ty-muted hover:text-white p-1.5 rounded-lg bg-ty-surface border border-ty-border transition-colors"
+        title="Cerrar ventana">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <!-- Encabezado -->
+      <div class="flex items-start gap-3.5 border-b border-ty-border pb-4 pr-8">
+        <div
+          class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-lg font-bold text-white tracking-tight">Instalación Asistida Remota</h3>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">Gratis · 10 Min</span>
+          </div>
+          <p class="text-xs text-ty-muted mt-1 leading-relaxed">
+            Un asesor de <strong>MurSat Solutions</strong> te acompaña en vivo para dejar funcionando tus alertas y probar tu primer pago real sin complicaciones.
+          </p>
+        </div>
+      </div>
+
+      <!-- 1. Selección de equipo -->
+      <div class="space-y-2">
+        <label class="text-[11px] font-mono font-bold uppercase tracking-wider text-ty-muted block">1. ¿Qué equipo quieres configurar?</label>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button type="button" id="assistedDeviceBtn_android" onclick="selectAssistedDevice('android')"
+            class="p-3 rounded-xl border text-left transition-all space-y-1">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5"><span>🤖</span><span>Android (Centinela)</span></div>
+            <p class="text-[11px] text-ty-muted leading-tight">App + QR + permisos en 5 min.</p>
+          </button>
+          <button type="button" id="assistedDeviceBtn_iphone" onclick="selectAssistedDevice('iphone')"
+            class="p-3 rounded-xl border text-left transition-all space-y-1">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5"><span>🍏</span><span>iPhone (Atajos)</span></div>
+            <p class="text-[11px] text-ty-muted leading-tight">SMS Bancolombia + Correo Gmail.</p>
+          </button>
+          <button type="button" id="assistedDeviceBtn_gmail_pc" onclick="selectAssistedDevice('gmail_pc')"
+            class="p-3 rounded-xl border text-left transition-all space-y-1">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5"><span>💻</span><span>Gmail en PC (.xml)</span></div>
+            <p class="text-[11px] text-ty-muted leading-tight">Reenvío + importación en 2 clics.</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Método de conexión segura -->
+      <div class="space-y-2">
+        <label class="text-[11px] font-mono font-bold uppercase tracking-wider text-ty-muted block">2. ¿Cómo prefieres que te guiemos?</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" id="assistedMethodBtn_whatsapp_screen" onclick="selectAssistedMethod('whatsapp_screen')"
+            class="p-3 rounded-xl border text-left transition-all space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold text-white">📹 WhatsApp Compartir Pantalla</span>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300">Sin apps</span>
+            </div>
+            <p class="text-[11px] text-ty-muted leading-snug">Tú mantienes control total de tu celular; solo nos muestras pantalla y te indicamos dónde tocar.</p>
+          </button>
+          <button type="button" id="assistedMethodBtn_remote_control" onclick="selectAssistedMethod('remote_control')"
+            class="p-3 rounded-xl border text-left transition-all space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold text-white">🖥️ Asistencia Remota Directa</span>
+              <span id="assistedMethodControlBadge" class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-sky-500/20 text-sky-300">Opcional</span>
+            </div>
+            <p id="assistedMethodControlDesc" class="text-[11px] text-ty-muted leading-snug">Con RustDesk (Android) o Chrome Remote Desktop (PC) si prefieres que lo hagamos contigo.</p>
+          </button>
+        </div>
+
+        <!-- Tarjeta dinámica de herramienta recomendada -->
+        <div id="assistedRemoteToolBox" class="p-3 rounded-xl bg-ty-surface border border-ty-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div class="space-y-0.5">
+            <div id="assistedRemoteToolTitle" class="font-bold text-white">WhatsApp Compartir Pantalla</div>
+            <p id="assistedRemoteToolSubtitle" class="text-[11px] text-ty-muted leading-snug">Cero descargas: te llamamos por WhatsApp y compartes pantalla en 1 toque.</p>
+          </div>
+          <a id="assistedRemoteToolLink" href="https://rustdesk.com/download" target="_blank" rel="noopener noreferrer"
+            class="hidden px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-[11px] font-semibold transition-all shrink-0 text-center">
+            Abrir herramienta ↗
+          </a>
+        </div>
+      </div>
+
+      <!-- 3. Checklist rápido antes de iniciar -->
+      <div class="p-3.5 rounded-xl bg-black/30 border border-ty-border/70 space-y-1.5 text-[11px] text-ty-muted">
+        <div class="text-xs font-bold text-white">✅ Ten listo antes de escribirnos (30 segundos):</div>
+        <ul class="space-y-1 pl-1">
+          <li>• El celular donde recibes las notificaciones de <strong>Nequi / Bancolombia / DaviPlata</strong>.</li>
+          <li>• Acceso a tu correo <strong>Gmail</strong> (si activaremos respaldo automático con archivo <code>.xml</code>).</li>
+          <li>• El número de WhatsApp del cajero que recibirá las alertas.</li>
+        </ul>
+      </div>
+
+      <!-- Pie y CTA WhatsApp pre-llenado -->
+      <div class="border-t border-ty-border pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <span class="text-[11px] font-mono text-ty-muted">Soporte oficial: +57 314 488 6484 (MurSat Solutions)</span>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <button type="button" onclick="closeAssistedSetupModal()"
+            class="px-4 py-2.5 rounded-xl bg-ty-surface border border-ty-border text-xs text-ty-muted hover:text-white font-semibold transition-all">
+            Cerrar
+          </button>
+          <a id="assistedWhatsappCtaLink"
+            href="https://wa.me/573144886484?text=Hola%20MurSat%20Solutions%2C%20quiero%20solicitar%20la%20instalaci%C3%B3n%20asistida%20gratis%20de%20TransferYA"
+            target="_blank" rel="noopener noreferrer"
+            class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(16,185,129,0.3)]">
+            <span>💬 Pedir Instalación por WhatsApp ↗</span>
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -9301,6 +9499,200 @@
       }
     }
 
+    // URL oficial del Atajo Maestro de TransferYA en iCloud (pegar aquí cuando se publique desde iPhone: https://www.icloud.com/shortcuts/<id>)
+    const IOS_SHORTCUT_ICLOUD_URL = "";
+
+    function getActiveIosShortcutIcloudUrl() {
+      try {
+        const override = localStorage.getItem("transferya_ios_shortcut_icloud_url") || "";
+        const candidate = (override || IOS_SHORTCUT_ICLOUD_URL || "").trim();
+        return /^https:\/\/(www\.)?icloud\.com\/shortcuts\/[a-zA-Z0-9]{16,64}\/?$/i.test(candidate)
+          ? candidate
+          : "";
+      } catch {
+        return "";
+      }
+    }
+
+    function renderIosShortcutMode() {
+      const oneClickBox = document.getElementById("iosShortcutOneClickBox");
+      const heading = document.getElementById("iosManualStepsHeading");
+      const activeUrl = getActiveIosShortcutIcloudUrl();
+
+      if (oneClickBox) {
+        if (activeUrl) {
+          oneClickBox.classList.remove("hidden");
+          if (heading) {
+            heading.textContent = "🛠️ Opción manual (si prefieres armar el atajo paso a paso)";
+          }
+        } else {
+          oneClickBox.classList.add("hidden");
+          if (heading) {
+            heading.textContent = "⚡ 2. Configura la app \"Atajos\" en tu iPhone (iOS 18 / iOS 26)";
+          }
+        }
+      }
+    }
+
+    function handleIosShortcutOneClick() {
+      const activeUrl = getActiveIosShortcutIcloudUrl();
+      const input = document.getElementById("iosWebhookUrlInput");
+      if (input && input.value) {
+        navigator.clipboard?.writeText(input.value).catch(() => {});
+      }
+      if (!activeUrl) {
+        showToast("URL copiada. Sigue los pasos o solicita instalación asistida en 10 min.");
+        return;
+      }
+      showToast("✅ Tu URL fue copiada. Pégala cuando tu iPhone la solicite al agregar el Atajo.");
+      window.open(activeUrl, "_blank", "noopener,noreferrer");
+    }
+
+    let assistedSetupState = {
+      device: "android",
+      method: "whatsapp_screen"
+    };
+
+    function detectDefaultAssistedDevice() {
+      const ua = navigator.userAgent || "";
+      if (/iPhone|iPad|iPod/i.test(ua)) return "iphone";
+      if (/Android/i.test(ua)) return "android";
+      return "gmail_pc";
+    }
+
+    function openAssistedSetupModal(presetDevice = null) {
+      const modal = document.getElementById("assistedSetupModal");
+      if (!modal) return;
+      assistedSetupState.device = presetDevice || detectDefaultAssistedDevice();
+      assistedSetupState.method = "whatsapp_screen";
+      updateAssistedSetupUi();
+      modal.classList.remove("hidden");
+      document.body.classList.add("overflow-hidden");
+    }
+
+    function closeAssistedSetupModal() {
+      const modal = document.getElementById("assistedSetupModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      document.body.classList.remove("overflow-hidden");
+    }
+
+    function selectAssistedDevice(device) {
+      assistedSetupState.device = device;
+      if (device === "iphone") {
+        assistedSetupState.method = "whatsapp_screen";
+      }
+      updateAssistedSetupUi();
+    }
+
+    function selectAssistedMethod(method) {
+      if (assistedSetupState.device === "iphone" && method === "remote_control") {
+        showToast("Por seguridad de Apple, en iPhone te guiamos compartiendo pantalla por WhatsApp.");
+        assistedSetupState.method = "whatsapp_screen";
+      } else {
+        assistedSetupState.method = method;
+      }
+      updateAssistedSetupUi();
+    }
+
+    function updateAssistedSetupUi() {
+      const devices = ["android", "iphone", "gmail_pc"];
+      devices.forEach((d) => {
+        const btn = document.getElementById(`assistedDeviceBtn_${d}`);
+        if (!btn) return;
+        const active = assistedSetupState.device === d;
+        btn.className = active
+          ? "p-3 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-left transition-all space-y-1 shadow-sm"
+          : "p-3 rounded-xl border border-ty-border bg-ty-surface hover:border-ty-muted text-left transition-all space-y-1";
+      });
+
+      const isIphone = assistedSetupState.device === "iphone";
+      const controlBtn = document.getElementById("assistedMethodBtn_remote_control");
+      const waBtn = document.getElementById("assistedMethodBtn_whatsapp_screen");
+      const controlBadge = document.getElementById("assistedMethodControlBadge");
+      const controlDesc = document.getElementById("assistedMethodControlDesc");
+
+      if (waBtn) {
+        waBtn.className = assistedSetupState.method === "whatsapp_screen"
+          ? "p-3 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-left transition-all space-y-1 shadow-sm"
+          : "p-3 rounded-xl border border-ty-border bg-ty-surface hover:border-ty-muted text-left transition-all space-y-1";
+      }
+      if (controlBtn) {
+        if (isIphone) {
+          controlBtn.className = "p-3 rounded-xl border border-ty-border/60 bg-black/25 opacity-65 text-left transition-all space-y-1";
+        } else {
+          controlBtn.className = assistedSetupState.method === "remote_control"
+            ? "p-3 rounded-xl border border-sky-500/60 bg-sky-500/15 text-left transition-all space-y-1 shadow-sm"
+            : "p-3 rounded-xl border border-ty-border bg-ty-surface hover:border-ty-muted text-left transition-all space-y-1";
+        }
+      }
+      if (controlBadge) {
+        controlBadge.textContent = isIphone ? "Solo visualización" : (assistedSetupState.device === "gmail_pc" ? "Google Oficial" : "RustDesk");
+      }
+      if (controlDesc) {
+        controlDesc.textContent = isIphone
+          ? "Apple bloquea el control táctil remoto en iPhone. Usamos WhatsApp Compartir Pantalla."
+          : assistedSetupState.device === "gmail_pc"
+            ? "Con Chrome Remote Desktop de Google importamos juntos tu filtro Gmail (.xml) en 2 minutos."
+            : "Con RustDesk (gratis y código abierto) te ayudamos a configurar Centinela y permisos.";
+      }
+
+      const toolTitle = document.getElementById("assistedRemoteToolTitle");
+      const toolSub = document.getElementById("assistedRemoteToolSubtitle");
+      const toolLink = document.getElementById("assistedRemoteToolLink");
+
+      if (assistedSetupState.method === "whatsapp_screen" || isIphone) {
+        if (toolTitle) toolTitle.textContent = "📹 WhatsApp Compartir Pantalla (Sin descargar nada)";
+        if (toolSub) toolSub.textContent = "Te llamamos al WhatsApp, tocas 'Compartir pantalla' y te guiamos paso a paso con 100% control de tu equipo.";
+        if (toolLink) toolLink.classList.add("hidden");
+      } else if (assistedSetupState.device === "gmail_pc") {
+        if (toolTitle) toolTitle.textContent = "🖥️ Chrome Remote Desktop (Oficial de Google)";
+        if (toolSub) toolSub.textContent = "Ábrelo desde tu navegador Chrome en PC para generar un código temporal de un solo uso.";
+        if (toolLink) {
+          toolLink.href = "https://remotedesktop.google.com/support";
+          toolLink.textContent = "Abrir Chrome Remote Desktop ↗";
+          toolLink.classList.remove("hidden");
+        }
+      } else {
+        if (toolTitle) toolTitle.textContent = "📲 RustDesk (Soporte Remoto Android)";
+        if (toolSub) toolSub.textContent = "App gratuita y de código abierto para soporte temporal en Android con tu autorización.";
+        if (toolLink) {
+          toolLink.href = "https://rustdesk.com/download";
+          toolLink.textContent = "Descargar RustDesk ↗";
+          toolLink.classList.remove("hidden");
+        }
+      }
+
+      const deviceLabels = {
+        android: "Android (App Centinela + QR)",
+        iphone: "iPhone (Atajos SMS + Respaldo Gmail)",
+        gmail_pc: "Correo Gmail en PC (Filtro .xml)"
+      };
+      const methodLabels = {
+        whatsapp_screen: "Videollamada WhatsApp (Compartir pantalla sin instalar nada)",
+        remote_control: assistedSetupState.device === "gmail_pc"
+          ? "Chrome Remote Desktop (PC)"
+          : "RustDesk (Asistencia remota Android)"
+      };
+      const merchantLabel = currentMerchant?.business_name || currentMerchant?.businessName || "Mi comercio";
+      const shortId = currentMerchant?.id ? String(currentMerchant.id).slice(0, 8) : "Sin ID";
+      const planRaw = currentMerchant?.plan_id || "emprendedor";
+      const planLabel = planRaw === "pro" ? "Pro Multi-Caja" : (planRaw === "negocio" ? "Negocio" : "Emprendedor");
+
+      const waText = [
+        "Hola MurSat Solutions 👋, quiero solicitar la instalación asistida gratis de TransferYA (10 min).",
+        `• Comercio: ${merchantLabel} (ID: ${shortId})`,
+        `• Equipo a configurar: ${deviceLabels[assistedSetupState.device] || deviceLabels.android}`,
+        `• Preferencia de sesión: ${isIphone ? methodLabels.whatsapp_screen : methodLabels[assistedSetupState.method]}`,
+        `• Plan actual: ${planLabel}`
+      ].join("\n");
+
+      const cta = document.getElementById("assistedWhatsappCtaLink");
+      if (cta) {
+        cta.href = `https://wa.me/573144886484?text=${encodeURIComponent(waText)}`;
+      }
+    }
+
     function getMaxAllowedDevicesForMerchant() {
       const planId = currentMerchant?.plan_id || "emprendedor";
       if (planId === "pro") return 3;
@@ -9353,6 +9745,7 @@
         const origin = window.location.origin && window.location.origin !== "null" ? window.location.origin : "https://www.transferya.app";
         iosInput.value = `${origin}/api/v1/webhooks/ios-shortcut?token=${currentMerchant.id}`;
       }
+      renderIosShortcutMode();
 
       const forceIphoneTab = isIos || Boolean(presetDeviceId && presetDeviceId.startsWith("ios_shortcut_"));
       const isMobileDevice = isIos || /Android|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
