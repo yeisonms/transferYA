@@ -6013,10 +6013,10 @@
           <button type="button" id="assistedMethodBtn_remote_control" onclick="selectAssistedMethod('remote_control')"
             class="p-3 rounded-xl border text-left transition-all space-y-1">
             <div class="flex items-center justify-between gap-1">
-              <span class="text-xs font-bold text-white">🖥️ Asistencia Remota Directa</span>
-              <span id="assistedMethodControlBadge" class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-sky-500/20 text-sky-300">Opcional</span>
+              <span class="text-xs font-bold text-white">🖥️ Chrome Remote Desktop (Solo PC)</span>
+              <span id="assistedMethodControlBadge" class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-sky-500/20 text-sky-300">Solo PC</span>
             </div>
-            <p id="assistedMethodControlDesc" class="text-[11px] text-ty-muted leading-snug">Con RustDesk (Android) o Chrome Remote Desktop (PC) si prefieres que lo hagamos contigo.</p>
+            <p id="assistedMethodControlDesc" class="text-[11px] text-ty-muted leading-snug">Herramienta oficial de Google en computador para importar tu filtro Gmail (.xml) en 2 minutos.</p>
           </button>
         </div>
 
@@ -6026,9 +6026,9 @@
             <div id="assistedRemoteToolTitle" class="font-bold text-white">WhatsApp Compartir Pantalla</div>
             <p id="assistedRemoteToolSubtitle" class="text-[11px] text-ty-muted leading-snug">Cero descargas: te llamamos por WhatsApp y compartes pantalla en 1 toque.</p>
           </div>
-          <a id="assistedRemoteToolLink" href="https://rustdesk.com/download" target="_blank" rel="noopener noreferrer"
+          <a id="assistedRemoteToolLink" href="https://remotedesktop.google.com/support" target="_blank" rel="noopener noreferrer"
             class="hidden px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-[11px] font-semibold transition-all shrink-0 text-center">
-            Abrir herramienta ↗
+            Abrir Chrome Remote Desktop ↗
           </a>
         </div>
       </div>
@@ -9982,15 +9982,15 @@
 
     function selectAssistedDevice(device) {
       assistedSetupState.device = device;
-      if (device === "iphone") {
+      if (device !== "gmail_pc") {
         assistedSetupState.method = "whatsapp_screen";
       }
       updateAssistedSetupUi();
     }
 
     function selectAssistedMethod(method) {
-      if (assistedSetupState.device === "iphone" && method === "remote_control") {
-        showToast("Por seguridad de Apple, en iPhone te guiamos compartiendo pantalla por WhatsApp.");
+      if (assistedSetupState.device !== "gmail_pc" && method === "remote_control") {
+        showToast("Por seguridad bancaria, en celulares te guiamos siempre con WhatsApp Compartir Pantalla (sin instalar apps de control remoto).");
         assistedSetupState.method = "whatsapp_screen";
       } else {
         assistedSetupState.method = method;
@@ -10009,7 +10009,7 @@
           : "p-3 rounded-xl border border-ty-border bg-ty-surface hover:border-ty-muted text-left transition-all space-y-1";
       });
 
-      const isIphone = assistedSetupState.device === "iphone";
+      const isMobile = assistedSetupState.device !== "gmail_pc";
       const controlBtn = document.getElementById("assistedMethodBtn_remote_control");
       const waBtn = document.getElementById("assistedMethodBtn_whatsapp_screen");
       const controlBadge = document.getElementById("assistedMethodControlBadge");
@@ -10021,7 +10021,7 @@
           : "p-3 rounded-xl border border-ty-border bg-ty-surface hover:border-ty-muted text-left transition-all space-y-1";
       }
       if (controlBtn) {
-        if (isIphone) {
+        if (isMobile) {
           controlBtn.className = "p-3 rounded-xl border border-ty-border/60 bg-black/25 opacity-65 text-left transition-all space-y-1";
         } else {
           controlBtn.className = assistedSetupState.method === "remote_control"
@@ -10030,38 +10030,28 @@
         }
       }
       if (controlBadge) {
-        controlBadge.textContent = isIphone ? "Solo visualización" : (assistedSetupState.device === "gmail_pc" ? "Google Oficial" : "RustDesk");
+        controlBadge.textContent = isMobile ? "Solo PC" : "Google Oficial";
       }
       if (controlDesc) {
-        controlDesc.textContent = isIphone
-          ? "Apple bloquea el control táctil remoto en iPhone. Usamos WhatsApp Compartir Pantalla."
-          : assistedSetupState.device === "gmail_pc"
-            ? "Con Chrome Remote Desktop de Google importamos juntos tu filtro Gmail (.xml) en 2 minutos."
-            : "Con RustDesk (gratis y código abierto) te ayudamos a configurar Centinela y permisos.";
+        controlDesc.textContent = isMobile
+          ? "En celulares nunca pedimos control remoto para proteger tus apps bancarias. Usamos WhatsApp Compartir Pantalla."
+          : "Con Chrome Remote Desktop oficial de Google importamos juntos tu filtro Gmail (.xml) en 2 minutos.";
       }
 
       const toolTitle = document.getElementById("assistedRemoteToolTitle");
       const toolSub = document.getElementById("assistedRemoteToolSubtitle");
       const toolLink = document.getElementById("assistedRemoteToolLink");
 
-      if (assistedSetupState.method === "whatsapp_screen" || isIphone) {
+      if (assistedSetupState.method === "whatsapp_screen" || isMobile) {
         if (toolTitle) toolTitle.textContent = "📹 WhatsApp Compartir Pantalla (Sin descargar nada)";
-        if (toolSub) toolSub.textContent = "Te llamamos al WhatsApp, tocas 'Compartir pantalla' y te guiamos paso a paso con 100% control de tu equipo.";
+        if (toolSub) toolSub.textContent = "Te llamamos al WhatsApp, tocas 'Compartir pantalla' y te guiamos paso a paso mientras tú mantienes el 100% del control de tu celular.";
         if (toolLink) toolLink.classList.add("hidden");
-      } else if (assistedSetupState.device === "gmail_pc") {
+      } else {
         if (toolTitle) toolTitle.textContent = "🖥️ Chrome Remote Desktop (Oficial de Google)";
         if (toolSub) toolSub.textContent = "Ábrelo desde tu navegador Chrome en PC para generar un código temporal de un solo uso.";
         if (toolLink) {
           toolLink.href = "https://remotedesktop.google.com/support";
           toolLink.textContent = "Abrir Chrome Remote Desktop ↗";
-          toolLink.classList.remove("hidden");
-        }
-      } else {
-        if (toolTitle) toolTitle.textContent = "📲 RustDesk (Soporte Remoto Android)";
-        if (toolSub) toolSub.textContent = "App gratuita y de código abierto para soporte temporal en Android con tu autorización.";
-        if (toolLink) {
-          toolLink.href = "https://rustdesk.com/download";
-          toolLink.textContent = "Descargar RustDesk ↗";
           toolLink.classList.remove("hidden");
         }
       }
@@ -10073,9 +10063,7 @@
       };
       const methodLabels = {
         whatsapp_screen: "Videollamada WhatsApp (Compartir pantalla sin instalar nada)",
-        remote_control: assistedSetupState.device === "gmail_pc"
-          ? "Chrome Remote Desktop (PC)"
-          : "RustDesk (Asistencia remota Android)"
+        remote_control: "Chrome Remote Desktop (Oficial de Google en PC)"
       };
       const merchantLabel = currentMerchant?.business_name || currentMerchant?.businessName || "Mi comercio";
       const shortId = currentMerchant?.id ? String(currentMerchant.id).slice(0, 8) : "Sin ID";
@@ -10086,7 +10074,7 @@
         "Hola MurSat Solutions 👋, quiero solicitar la instalación asistida gratis de TransferYA (10 min).",
         `• Comercio: ${merchantLabel} (ID: ${shortId})`,
         `• Equipo a configurar: ${deviceLabels[assistedSetupState.device] || deviceLabels.android}`,
-        `• Preferencia de sesión: ${isIphone ? methodLabels.whatsapp_screen : methodLabels[assistedSetupState.method]}`,
+        `• Preferencia de sesión: ${isMobile ? methodLabels.whatsapp_screen : methodLabels[assistedSetupState.method]}`,
         `• Plan actual: ${planLabel}`
       ].join("\n");
 

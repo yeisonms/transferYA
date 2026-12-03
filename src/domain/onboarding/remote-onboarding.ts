@@ -36,7 +36,7 @@ const DEVICE_LABELS: Record<AssistedOnboardingDevice, string> = {
 
 const METHOD_LABELS: Record<AssistedRemoteMethod, string> = {
   whatsapp_screen: 'Videollamada WhatsApp (Compartir pantalla sin instalar nada)',
-  remote_control: 'Asistencia remota directa (RustDesk / Chrome Remote Desktop)',
+  remote_control: 'Chrome Remote Desktop (Oficial de Google para PC)',
 };
 
 /**
@@ -51,37 +51,37 @@ export function isValidIosShortcutIcloudUrl(url?: string): boolean {
 
 /**
  * Devuelve la herramienta remota más segura y sin fricción según el equipo del comerciante.
+ * En celulares (Android e iPhone) siempre se recomienda compartir pantalla por WhatsApp
+ * para no pedir instalación de apps de control remoto que generan alertas bancarias.
  */
 export function getRecommendedRemoteTool(
   device: AssistedOnboardingDevice,
 ): RemoteToolRecommendation {
-  if (device === 'iphone') {
-    return {
-      title: 'WhatsApp Compartir Pantalla (Solo visualización)',
-      subtitle:
-        'Por seguridad de Apple, en iPhone ninguna app controla la pantalla. Te guiamos en vivo mientras compartes pantalla en WhatsApp.',
-      supportsControl: false,
-    };
-  }
-
   if (device === 'gmail_pc') {
     return {
-      title: 'Chrome Remote Desktop (Google)',
+      title: 'Chrome Remote Desktop (Oficial de Google)',
       subtitle:
-        '100% gratis, oficial de Google y sin instalaciones complejas. Ideal para importar tu filtro Gmail (.xml) en 2 minutos.',
+        '100% gratis, oficial de Google y desde el navegador. Ideal para importar tu filtro Gmail (.xml) en 2 minutos.',
       url: 'https://remotedesktop.google.com/support',
       urlLabel: 'Abrir Chrome Remote Desktop ↗',
       supportsControl: true,
     };
   }
 
+  if (device === 'iphone') {
+    return {
+      title: 'WhatsApp Compartir Pantalla (Sin descargar nada)',
+      subtitle:
+        'Tú mantienes control total de tu iPhone. Te guiamos en vivo compartiendo pantalla por WhatsApp para dejar activos SMS y Gmail.',
+      supportsControl: false,
+    };
+  }
+
   return {
-    title: 'RustDesk (Control remoto Android gratuito)',
+    title: 'WhatsApp Compartir Pantalla (Sin descargar nada)',
     subtitle:
-      'Si prefieres que configuremos Centinela por ti, RustDesk es código abierto y permite asistencia temporal con tu autorización.',
-    url: 'https://rustdesk.com/download',
-    urlLabel: 'Descargar RustDesk ↗',
-    supportsControl: true,
+      'Para proteger tu seguridad bancaria, nunca pedimos instalar apps de control remoto en tu celular. Te guiamos en vivo por WhatsApp mientras tú mantienes el 100% del control.',
+    supportsControl: false,
   };
 }
 
@@ -102,7 +102,7 @@ export function buildAssistedSetupWhatsappLink(
   const planLabel = input.planName?.trim() || 'Prueba / Emprendedor';
   const deviceLabel = DEVICE_LABELS[input.device] || DEVICE_LABELS.android;
   const methodLabel =
-    input.device === 'iphone'
+    input.device !== 'gmail_pc'
       ? METHOD_LABELS.whatsapp_screen
       : METHOD_LABELS[input.method] || METHOD_LABELS.whatsapp_screen;
 

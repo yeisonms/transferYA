@@ -24,10 +24,11 @@ describe('Onboarding remoto (Atajos iPhone 1-clic + Instalación Asistida)', () 
     ).toBe(true);
   });
 
-  it('recomienda la herramienta remota adecuada para Android, iPhone y Gmail en PC', () => {
+  it('recomienda WhatsApp Compartir Pantalla en celulares y Chrome Remote Desktop solo en PC', () => {
     const androidTool = getRecommendedRemoteTool('android');
-    expect(androidTool.supportsControl).toBe(true);
-    expect(androidTool.url).toContain('rustdesk.com');
+    expect(androidTool.supportsControl).toBe(false);
+    expect(androidTool.title).toContain('WhatsApp');
+    expect(androidTool.url).toBeUndefined();
 
     const pcTool = getRecommendedRemoteTool('gmail_pc');
     expect(pcTool.supportsControl).toBe(true);
@@ -43,7 +44,7 @@ describe('Onboarding remoto (Atajos iPhone 1-clic + Instalación Asistida)', () 
       merchantName: 'Droguería La Salud',
       merchantId: 'bc8b5b58-1111-2222-3333-444455556666',
       planName: 'Plan Negocio',
-      device: 'iphone',
+      device: 'android',
       method: 'remote_control',
     });
 
@@ -51,13 +52,13 @@ describe('Onboarding remoto (Atajos iPhone 1-clic + Instalación Asistida)', () 
       true,
     );
     expect(res.text).toContain('Droguería La Salud (ID: bc8b5b58)');
-    expect(res.text).toContain('iPhone (Atajos SMS + Respaldo Gmail)');
-    // En iPhone siempre fuerza modo pantalla compartida por seguridad de Apple
+    expect(res.text).toContain('Android (App Centinela + QR)');
+    // En celulares siempre fuerza modo pantalla compartida segura por WhatsApp
     expect(res.text).toContain('Compartir pantalla');
     expect(res.text).toContain('Plan Negocio');
   });
 
-  it('public/index.html integra el modal de instalación asistida y el bloque 1-clic de iPhone', () => {
+  it('public/index.html integra el modal de instalación asistida sin referencias a RustDesk', () => {
     const htmlPath = resolve(process.cwd(), 'public/index.html');
     const html = readFileSync(htmlPath, 'utf-8');
 
@@ -66,6 +67,6 @@ describe('Onboarding remoto (Atajos iPhone 1-clic + Instalación Asistida)', () 
     expect(html).toContain('IOS_SHORTCUT_ICLOUD_URL');
     expect(html).toContain('handleIosShortcutOneClick()');
     expect(html).toContain('https://remotedesktop.google.com/support');
-    expect(html).toContain('https://rustdesk.com/download');
+    expect(html.toLowerCase()).not.toContain('rustdesk');
   });
 });
