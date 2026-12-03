@@ -105,11 +105,44 @@ describe('Paso A — Módulo de Cierre de Turno y Cuadre de Caja en 1 Clic', () 
 
     expect(waMessage).toContain('*CIERRE DE CAJA — MINIMARKET LOS PAISAS*');
     expect(waMessage).toContain('🟣 *Total Nequi:* $ 185.000 COP (12 pagos)');
+    expect(waMessage).toContain('🟡 *Total Bancolombia:* $ 0 COP (0 pagos)');
     expect(waMessage).toContain('🔴 *Total DaviPlata:* $ 94.000 COP (6 pagos)');
     expect(waMessage).toContain('💰 *GRAN TOTAL DEL TURNO:* $ 279.000 COP (18 pagos)');
     expect(waMessage).toContain('⏱️ Primer pago: 08:14 a. m.');
     expect(waMessage).toContain('⏱️ Último pago: 10:15 p. m.');
     expect(waMessage).toContain('TransferYA');
+  });
+
+  it('no debe mezclar pagos de Bancolombia dentro de DaviPlata (caso real Muzo a mil)', () => {
+    const result = calculateTurnClosing({
+      merchantName: 'Muzo a mil',
+      deviceLabel: 'ALL',
+      scopeLabel: 'Turno Hoy Completo',
+      transactions: [
+        {
+          amount: 50,
+          wallet_package: 'com.bancolombia.inbound.email',
+          raw_text: 'Bancolombia: recibiste un pago de BRAYAN MIRANDA ARDILA por $50.00 en tu cuenta *4016',
+          status: 'PROCESSED',
+        },
+        {
+          amount: 135,
+          wallet: 'BANCOLOMBIA',
+          status: 'PROCESSED',
+        },
+      ],
+    });
+
+    expect(result.nequiSum).toBe(0);
+    expect(result.daviSum).toBe(0);
+    expect(result.bancolombiaSum).toBe(185);
+    expect(result.bancolombiaCount).toBe(2);
+    expect(result.totalSum).toBe(185);
+
+    const wa = formatClosingWhatsAppMessage(result);
+    expect(wa).toContain('🟣 *Total Nequi:* $ 0 COP (0 pagos)');
+    expect(wa).toContain('🟡 *Total Bancolombia:* $ 185 COP (2 pagos)');
+    expect(wa).toContain('🔴 *Total DaviPlata:* $ 0 COP (0 pagos)');
   });
 });
 

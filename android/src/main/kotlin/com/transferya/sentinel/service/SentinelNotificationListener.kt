@@ -76,6 +76,58 @@ class SentinelNotificationListener : NotificationListenerService() {
             }
         }
 
+        @Suppress("DEPRECATION")
+        fun extractTitleAndBody(notification: Notification): Pair<String, String> {
+            val extras = notification.extras ?: return Pair("", "")
+
+            // Extraer el último mensaje real en notificaciones de conversación (Google Messages MessagingStyle)
+            var latestMessageText = ""
+            var latestMessageSender = ""
+            val messagesArray = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            if (messagesArray != null && messagesArray.isNotEmpty()) {
+                for (i in messagesArray.indices.reversed()) {
+                    val msgBundle = messagesArray[i] as? android.os.Bundle ?: continue
+                    val text = msgBundle.getCharSequence("text")?.toString()?.trim().orEmpty()
+                    if (text.isNotBlank()) {
+                        latestMessageText = text
+                        latestMessageSender = msgBundle.getCharSequence("sender")?.toString()?.trim().orEmpty()
+                        break
+                    }
+                }
+            }
+
+            val conversationTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim().orEmpty()
+            val primaryTitle = (extras.getCharSequence(Notification.EXTRA_TITLE)
+                ?: extras.getCharSequence("android.title.big")
+                ?: notification.tickerText)?.toString()?.trim().orEmpty()
+
+            val rawTitle = when {
+                primaryTitle.isNotBlank() && conversationTitle.isNotBlank() && !primaryTitle.contains(conversationTitle, ignoreCase = true) ->
+                    "$conversationTitle $primaryTitle"
+                primaryTitle.isNotBlank() -> primaryTitle
+                conversationTitle.isNotBlank() -> conversationTitle
+                latestMessageSender.isNotBlank() -> latestMessageSender
+                else -> ""
+            }
+
+            val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                ?.filterNotNull()
+                ?.joinToString(" ")
+                ?.trim()
+                .orEmpty()
+
+            val rawText = when {
+                latestMessageText.isNotBlank() -> latestMessageText
+                else -> (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                    ?: if (textLines.isNotBlank()) textLines else null
+                    ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+                    ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
+                    ?: notification.tickerText)?.toString()?.trim().orEmpty()
+            }
+
+            return Pair(rawTitle, rawText)
+        }
+
         fun rebind(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 try {
@@ -171,20 +223,8 @@ class SentinelNotificationListener : NotificationListenerService() {
                     }
 
                     val notification = sbn.notification ?: continue
-                    val extras = notification.extras ?: continue
-                    val rawTitle = (extras.getCharSequence(Notification.EXTRA_TITLE)
-                        ?: extras.getCharSequence("android.title.big")
-                        ?: notification.tickerText)?.toString() ?: ""
-
-                    val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-                        ?.filterNotNull()
-                        ?.joinToString(" ") ?: ""
-
-                    val rawText = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                        ?: if (textLines.isNotBlank()) textLines else null
-                        ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-                        ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
-                        ?: notification.tickerText)?.toString() ?: ""
+                    if (notification.extras == null) continue
+                    val (rawTitle, rawText) = extractTitleAndBody(notification)
 
                     if (!NotificationFilter.shouldProcess(notification.flags, rawTitle, rawText)) {
                         continue
@@ -290,20 +330,8 @@ class SentinelNotificationListener : NotificationListenerService() {
         }
 
         val notification = sbn.notification ?: return
-        val extras = notification.extras ?: return
-        val rawTitle = (extras.getCharSequence(Notification.EXTRA_TITLE)
-            ?: extras.getCharSequence("android.title.big")
-            ?: notification.tickerText)?.toString() ?: ""
-
-        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-            ?.filterNotNull()
-            ?.joinToString(" ") ?: ""
-
-        val rawText = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: if (textLines.isNotBlank()) textLines else null
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
-            ?: notification.tickerText)?.toString() ?: ""
+        if (notification.extras == null) return
+        val (rawTitle, rawText) = extractTitleAndBody(notification)
 
         // Descartar resúmenes de grupo (FLAG_GROUP_SUMMARY) y notificaciones vacías sin texto útil
         if (!NotificationFilter.shouldProcess(notification.flags, rawTitle, rawText)) {

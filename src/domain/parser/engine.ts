@@ -185,7 +185,7 @@ const PARSING_RULES: RegexRule[] = [
   // Bancolombia: JEFFERSON, recibiste una transferencia de YEISON STIVEN MURCIA CALVO por $15.00 en tu cuenta *5871 conectada a la llave @jefferson0769 el 20/11/26 a las 10:39.
   {
     wallet: 'BANCOLOMBIA',
-    pattern: /(?:Bancolombia:?\s*(?:[A-ZÁÉÍÓÚÑa-záéíóúñ\s]+?,\s*)?)?recibiste una transferencia de\s+(.+?)\s+por\s+([\$\d.,]+)(?:\s+en tu cuenta\s+(\*\d+))?(?:\s+conectada a la llave\s+(@?[a-zA-Z0-9._-]+))?/i,
+    pattern: /(?:Bancolombia:?\s*(?:[^,\n]{1,60},\s*)?)?recibiste una transferencia de\s+(.+?)\s+por\s+([\$\d.,]+)(?:\s+en tu cuenta\s+(\*\d+))?(?:\s+conectad[ao] a la llave\s+(@?[a-zA-Z0-9._-]+))?/i,
     amountGroup: 2,
     senderGroup: 1,
     referenceGroup: 3,
@@ -206,10 +206,11 @@ const PARSING_RULES: RegexRule[] = [
     senderGroup: 2,
     referenceGroup: 3,
   },
-  // Bancolombia: Recibiste un pago de PEDRO PEREZ por $45.000 en tu cuenta *5871.
+  // Bancolombia QR / Bre-B SMS (85540):
+  // "Bancolombia: MUZO A MIL, recibiste un pago de LUIS QUIROGA por $5,800.00 en tu cuenta *4016 conectado a la llave 0091585782 el 02/12/2026 a las 18:13."
   {
     wallet: 'BANCOLOMBIA',
-    pattern: /(?:Bancolombia:?\s*)?recibiste un pago de\s+(.+?)\s+por\s+([\$\d.,]+)(?:\s+en tu cuenta(?:\s+(\*\d+))?|\.|$)/i,
+    pattern: /(?:Bancolombia:?\s*(?:[^,\n]{1,60},\s*)?)?recibiste un pago de\s+(.+?)\s+por\s+([\$\d.,]+)(?:\s+en tu cuenta(?:\s+(\*\d+))?)?(?:\s+conectad[ao] a la llave\s+(@?[a-zA-Z0-9._-]+))?/i,
     amountGroup: 2,
     senderGroup: 1,
     referenceGroup: 3,
@@ -270,9 +271,17 @@ export function parseBankingNotification(
     expectedWallet = 'BANCOLOMBIA';
   } else if (/nequi/i.test(rawTitle) || /nequi/i.test(rawText)) {
     expectedWallet = 'NEQUI';
-  } else if (/daviplata/i.test(rawTitle) || /daviplata/i.test(rawText)) {
+  } else if (
+    /daviplata/i.test(rawTitle) ||
+    /daviplata/i.test(rawText) ||
+    /\b85888\b/.test(rawTitle)
+  ) {
     expectedWallet = 'DAVIPLATA';
-  } else if (/bancolombia/i.test(rawTitle) || /bancolombia/i.test(rawText)) {
+  } else if (
+    /bancolombia/i.test(rawTitle) ||
+    /bancolombia/i.test(rawText) ||
+    /\b(85540|890001)\b/.test(rawTitle)
+  ) {
     expectedWallet = 'BANCOLOMBIA';
   }
 

@@ -160,4 +160,35 @@ class VoiceAlertManagerTest {
         val phrase = PaymentNotificationParser.buildSpeechPhrase(brebAlert)
         assertTrue(phrase.contains("Bre-B") && phrase.contains("Verifica el valor"))
     }
+
+    @Test
+    fun `debe limpiar centavos americanos y soportar nombres largos en SMS QR Bancolombia 85540`() {
+        val sms1 = "Bancolombia: MUZO A MIL, recibiste un pago de LUIS QUIROGA por \$5,800.00 en tu cuenta *4016 conectado a la llave 0091585782 el 02/12/2026 a las 18:13. Con codigo QR es facil y de una. Dudas al 018000912345."
+        val alert1 = PaymentNotificationParser.parseNotificationText(
+            packageName = "com.bancolombia.personas",
+            rawTitle = "85540",
+            rawText = sms1
+        )
+        assertEquals("Bancolombia", alert1.wallet)
+        assertEquals("5.800", alert1.amountClean)
+        assertEquals("LUIS QUIROGA", alert1.payer)
+        assertEquals(
+            "¡Pago confirmado! Recibiste 5.800 pesos de LUIS QUIROGA por Bancolombia.",
+            PaymentNotificationParser.buildSpeechPhrase(alert1)
+        )
+
+        val sms2 = "Bancolombia: MUZO A MIL, recibiste un pago de YEISON STIVEN MURCIA CALVO por \$11.00 en tu cuenta *4016 conectado a la llave 0091585782 el 02/12/2026 a las 18:46."
+        val alert2 = PaymentNotificationParser.parseNotificationText(
+            packageName = "com.bancolombia.personas",
+            rawTitle = "85540",
+            rawText = sms2
+        )
+        assertEquals("Bancolombia", alert2.wallet)
+        assertEquals("11", alert2.amountClean)
+        assertEquals("YEISON STIVEN MURCIA CALVO", alert2.payer)
+        assertEquals(
+            "¡Pago confirmado! Recibiste 11 pesos de YEISON STIVEN MURCIA CALVO por Bancolombia.",
+            PaymentNotificationParser.buildSpeechPhrase(alert2)
+        )
+    }
 }

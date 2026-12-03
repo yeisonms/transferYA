@@ -759,6 +759,9 @@
     html.dark #walletFilterGroup .wallet-pill.is-active[data-wallet="NEQUI"] {
       color: #FF2E93;
     }
+    html.dark #walletFilterGroup .wallet-pill.is-active[data-wallet="BANCOLOMBIA"] {
+      color: #FDDA24;
+    }
     html.dark #walletFilterGroup .wallet-pill.is-active[data-wallet="DAVIPLATA"] {
       color: #F87171;
     }
@@ -778,6 +781,9 @@
     html:not(.dark) #walletFilterGroup .wallet-pill[data-wallet="NEQUI"]:not(.is-active):hover {
       color: #C80075 !important;
     }
+    html:not(.dark) #walletFilterGroup .wallet-pill[data-wallet="BANCOLOMBIA"]:not(.is-active):hover {
+      color: #B45309 !important;
+    }
     html:not(.dark) #walletFilterGroup .wallet-pill[data-wallet="DAVIPLATA"]:not(.is-active):hover {
       color: #DC2626 !important;
     }
@@ -791,6 +797,9 @@
     }
     html:not(.dark) #walletFilterGroup .wallet-pill.is-active[data-wallet="NEQUI"] {
       background-color: #DA0081 !important;
+    }
+    html:not(.dark) #walletFilterGroup .wallet-pill.is-active[data-wallet="BANCOLOMBIA"] {
+      background-color: #D97706 !important;
     }
     html:not(.dark) #walletFilterGroup .wallet-pill.is-active[data-wallet="DAVIPLATA"] {
       background-color: #DC2626 !important;
@@ -2507,7 +2516,7 @@
               <span class="text-[11px] text-ty-muted font-mono" id="kpiTodayDate">Hoy</span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
               <!-- KPI 1: Pagos confirmados hoy -->
               <div onclick="setPeriodFilter('today'); switchTab('movements');"
                 class="cursor-pointer bg-ty-surface-low border border-ty-border hover:border-emerald-500/50 rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all group shadow-sm">
@@ -2567,7 +2576,28 @@
                 </div>
               </div>
 
-              <!-- KPI 4: Daviplata -->
+              <!-- KPI 4: Bancolombia -->
+              <div onclick="setWalletFilter('BANCOLOMBIA'); switchTab('movements');"
+                class="cursor-pointer bg-ty-surface-low border border-ty-border hover:border-[#FDDA24]/50 rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all group shadow-sm">
+                <div class="flex items-center justify-between text-xs font-medium">
+                  <span class="text-white flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#FDDA24]"></span>
+                    <span>Bancolombia</span>
+                  </span>
+                  <span class="text-[10px] px-2 py-0.5 rounded bg-[#FDDA24]/15 text-amber-400 font-mono">QR / Llave</span>
+                </div>
+                <div class="my-3">
+                  <div class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight tabular-nums" id="kpiBancolombiaTotal">
+                    $ 0 <span class="text-xs text-ty-muted font-normal font-sans">COP</span>
+                  </div>
+                </div>
+                <div class="pt-2.5 border-t border-ty-border/70 flex items-center justify-between text-xs text-ty-muted">
+                  <span id="kpiBancolombiaCount">0 pagos confirmados</span>
+                  <span class="text-[11px] text-amber-400 font-medium group-hover:underline">Filtrar →</span>
+                </div>
+              </div>
+
+              <!-- KPI 5: Daviplata -->
               <div onclick="setWalletFilter('DAVIPLATA'); switchTab('movements');"
                 class="cursor-pointer bg-ty-surface-low border border-ty-border hover:border-ty-daviplata/50 rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all group shadow-sm">
                 <div class="flex items-center justify-between text-xs font-medium">
@@ -2630,20 +2660,25 @@
                   </div>
                 </div>
 
-                <!-- Distribución gráfica Nequi vs Daviplata -->
+                <!-- Distribución gráfica Nequi / Bancolombia / Daviplata -->
                 <div class="mt-4 pt-3 border-t border-ty-border/70">
                   <div class="flex items-center justify-between text-xs mb-1.5 font-medium">
                     <span class="text-white text-[11px]" id="statSplitRatio">Distribución de ingresos</span>
                     <span class="text-ty-muted text-[11px]">Solo pagos válidos</span>
                   </div>
                   <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden flex">
-                    <div id="statNequiBar" class="h-full bg-ty-nequi transition-all duration-300" style="width: 50%"></div>
-                    <div id="statDaviBar" class="h-full bg-ty-daviplata transition-all duration-300" style="width: 50%"></div>
+                    <div id="statNequiBar" class="h-full bg-ty-nequi transition-all duration-300" style="width: 34%"></div>
+                    <div id="statBancolombiaBar" class="h-full bg-[#FDDA24] transition-all duration-300" style="width: 33%"></div>
+                    <div id="statDaviBar" class="h-full bg-ty-daviplata transition-all duration-300" style="width: 33%"></div>
                   </div>
-                  <div class="flex items-center justify-between text-xs mt-2 font-mono text-[11px]">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs mt-2 font-mono text-[11px]">
                     <span class="text-white flex items-center gap-1.5">
                       <span class="w-2 h-2 rounded-full bg-ty-nequi"></span>
                       <span id="statNequiSum">Nequi: $ 0</span>
+                    </span>
+                    <span class="text-white flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-[#FDDA24]"></span>
+                      <span id="statBancolombiaSum">Bancolombia: $ 0</span>
                     </span>
                     <span class="text-white flex items-center gap-1.5">
                       <span class="w-2 h-2 rounded-full bg-ty-daviplata"></span>
@@ -2831,6 +2866,8 @@
                       class="wallet-pill is-active px-2.5 py-1 rounded text-xs font-mono transition-all">Todas</button>
                     <button type="button" onclick="setWalletFilter('NEQUI')" id="filter-wallet-NEQUI" data-wallet="NEQUI" aria-pressed="false"
                       class="wallet-pill px-2.5 py-1 rounded text-xs font-mono transition-all">Nequi</button>
+                    <button type="button" onclick="setWalletFilter('BANCOLOMBIA')" id="filter-wallet-BANCOLOMBIA" data-wallet="BANCOLOMBIA" aria-pressed="false"
+                      class="wallet-pill px-2.5 py-1 rounded text-xs font-mono transition-all">Bancolombia</button>
                     <button type="button" onclick="setWalletFilter('DAVIPLATA')" id="filter-wallet-DAVIPLATA" data-wallet="DAVIPLATA" aria-pressed="false"
                       class="wallet-pill px-2.5 py-1 rounded text-xs font-mono transition-all">Daviplata</button>
                   </div>
@@ -2981,6 +3018,7 @@
                   <tr class="bg-slate-100 dark:bg-ty-surface/60 border-b border-slate-200 dark:border-ty-border text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-ty-muted">
                     <th class="py-3 px-4 sm:px-6">Fecha (Colombia)</th>
                     <th class="py-3 px-4 text-right">Nequi</th>
+                    <th class="py-3 px-4 text-right">Bancolombia</th>
                     <th class="py-3 px-4 text-right">DaviPlata</th>
                     <th class="py-3 px-4 text-right">Transacciones</th>
                     <th class="py-3 px-4 text-right">Total Liquidado Día</th>
@@ -5309,11 +5347,11 @@
         </div>
       </div>
 
-      <!-- Wallet Breakdown Cards (Nequi vs DaviPlata) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <!-- Wallet Breakdown Cards (Nequi / Bancolombia / DaviPlata) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <!-- Nequi Card -->
-        <div class="p-4 sm:p-5 rounded-2xl bg-ty-surface border border-ty-border hover:border-ty-nequi/40 flex flex-col justify-between space-y-2 transition-all">
-          <div class="flex items-center justify-between">
+        <div class="p-4 rounded-2xl bg-ty-surface border border-ty-border hover:border-ty-nequi/40 flex flex-col justify-between space-y-2 transition-all">
+          <div class="flex items-center justify-between gap-1">
             <span
               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-ty-nequi/15 text-pink-300 border border-ty-nequi/30">
               <span class="w-2 h-2 rounded-full bg-ty-nequi"></span>
@@ -5322,14 +5360,30 @@
             <span class="text-xs text-pink-300 font-semibold" id="turnNequiCount">0 pagos</span>
           </div>
           <div>
-            <div class="text-2xl font-extrabold text-white tabular-nums tracking-tight" id="turnNequiSum">$ 0 COP</div>
-            <div class="text-xs text-ty-muted mt-0.5">Recibido en cuenta Nequi</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white tabular-nums tracking-tight" id="turnNequiSum">$ 0 COP</div>
+            <div class="text-[11px] text-ty-muted mt-0.5">Cuenta Nequi</div>
+          </div>
+        </div>
+
+        <!-- Bancolombia Card -->
+        <div class="p-4 rounded-2xl bg-ty-surface border border-ty-border hover:border-[#FDDA24]/40 flex flex-col justify-between space-y-2 transition-all">
+          <div class="flex items-center justify-between gap-1">
+            <span
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FDDA24]/15 text-amber-400 border border-[#FDDA24]/30">
+              <span class="w-2 h-2 rounded-full bg-[#FDDA24]"></span>
+              <span>Bancolombia</span>
+            </span>
+            <span class="text-xs text-amber-400 font-semibold" id="turnBancolombiaCount">0 pagos</span>
+          </div>
+          <div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white tabular-nums tracking-tight" id="turnBancolombiaSum">$ 0 COP</div>
+            <div class="text-[11px] text-ty-muted mt-0.5">Cuenta / QR Bancolombia</div>
           </div>
         </div>
 
         <!-- DaviPlata Card -->
-        <div class="p-4 sm:p-5 rounded-2xl bg-ty-surface border border-ty-border hover:border-ty-daviplata/40 flex flex-col justify-between space-y-2 transition-all">
-          <div class="flex items-center justify-between">
+        <div class="p-4 rounded-2xl bg-ty-surface border border-ty-border hover:border-ty-daviplata/40 flex flex-col justify-between space-y-2 transition-all">
+          <div class="flex items-center justify-between gap-1">
             <span
               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-ty-daviplata/15 text-red-300 border border-ty-daviplata/30">
               <span class="w-2 h-2 rounded-full bg-ty-daviplata"></span>
@@ -5338,8 +5392,8 @@
             <span class="text-xs text-red-300 font-semibold" id="turnDaviCount">0 pagos</span>
           </div>
           <div>
-            <div class="text-2xl font-extrabold text-white tabular-nums tracking-tight" id="turnDaviSum">$ 0 COP</div>
-            <div class="text-xs text-ty-muted mt-0.5">Recibido en cuenta DaviPlata</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white tabular-nums tracking-tight" id="turnDaviSum">$ 0 COP</div>
+            <div class="text-[11px] text-ty-muted mt-0.5">Cuenta DaviPlata</div>
           </div>
         </div>
       </div>
@@ -6478,6 +6532,10 @@
         <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
           <span>🟣 NEQUI (<span id="printNequiCount">0</span> pagos):</span>
           <strong id="printNequiSum">$ 0</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+          <span>🟡 BANCOLOMBIA (<span id="printBancolombiaCount">0</span> pagos):</span>
+          <strong id="printBancolombiaSum">$ 0</strong>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
           <span>🔴 DAVIPLATA (<span id="printDaviCount">0</span> pagos):</span>
@@ -7924,9 +7982,9 @@
     function updateMultiPeriodKpis() {
       const { todayKey, weekStartKey, monthPrefix } = getPeriodBounds();
       const stats = {
-        today: { total: 0, nequi: 0, davi: 0, count: 0, nequiCount: 0, daviCount: 0 },
-        week: { total: 0, nequi: 0, davi: 0, count: 0 },
-        month: { total: 0, nequi: 0, davi: 0, count: 0 }
+        today: { total: 0, nequi: 0, bancolombia: 0, davi: 0, count: 0, nequiCount: 0, bancolombiaCount: 0, daviCount: 0 },
+        week: { total: 0, nequi: 0, bancolombia: 0, davi: 0, count: 0 },
+        month: { total: 0, nequi: 0, bancolombia: 0, davi: 0, count: 0 }
       };
 
       for (const tx of getScopedTransactions()) {
@@ -7940,6 +7998,9 @@
           if (wallet === "NEQUI") {
             b.nequi += amt;
             if (b.nequiCount !== undefined) b.nequiCount++;
+          } else if (wallet === "BANCOLOMBIA") {
+            b.bancolombia += amt;
+            if (b.bancolombiaCount !== undefined) b.bancolombiaCount++;
           } else {
             b.davi += amt;
             if (b.daviCount !== undefined) b.daviCount++;
@@ -7963,7 +8024,7 @@
       }
       const kpiTodayBreakdownEl = document.getElementById("kpiTodayBreakdown");
       if (kpiTodayBreakdownEl) {
-        kpiTodayBreakdownEl.textContent = `Nequi $${fmt(stats.today.nequi)} / Davi $${fmt(stats.today.davi)}`;
+        kpiTodayBreakdownEl.textContent = `Nequi $${fmt(stats.today.nequi)} / Bancolombia $${fmt(stats.today.bancolombia)} / Davi $${fmt(stats.today.davi)}`;
       }
 
       // KPI 2: Esta semana
@@ -7977,7 +8038,7 @@
       }
       const kpiWeekBreakdownEl = document.getElementById("kpiWeekBreakdown");
       if (kpiWeekBreakdownEl) {
-        kpiWeekBreakdownEl.textContent = `Nequi $${fmt(stats.week.nequi)} / Davi $${fmt(stats.week.davi)}`;
+        kpiWeekBreakdownEl.textContent = `Nequi $${fmt(stats.week.nequi)} / Bancolombia $${fmt(stats.week.bancolombia)} / Davi $${fmt(stats.week.davi)}`;
       }
 
       // KPI 3: Nequi
@@ -7990,7 +8051,17 @@
         kpiNequiCountEl.textContent = `${stats.today.nequiCount} ${stats.today.nequiCount === 1 ? "pago confirmado" : "pagos confirmados"}`;
       }
 
-      // KPI 4: Daviplata
+      // KPI 4: Bancolombia
+      const kpiBancolombiaTotalEl = document.getElementById("kpiBancolombiaTotal");
+      if (kpiBancolombiaTotalEl) {
+        kpiBancolombiaTotalEl.innerHTML = `$ ${fmt(stats.today.bancolombia)} <span class="text-xs text-ty-muted font-normal font-sans">COP</span>`;
+      }
+      const kpiBancolombiaCountEl = document.getElementById("kpiBancolombiaCount");
+      if (kpiBancolombiaCountEl) {
+        kpiBancolombiaCountEl.textContent = `${stats.today.bancolombiaCount} ${stats.today.bancolombiaCount === 1 ? "pago confirmado" : "pagos confirmados"}`;
+      }
+
+      // KPI 5: Daviplata
       const kpiDaviTotalEl = document.getElementById("kpiDaviTotal");
       if (kpiDaviTotalEl) {
         daviTotalEl = kpiDaviTotalEl;
@@ -8012,7 +8083,7 @@
       }
       const kpiMonthBreakdownEl = document.getElementById("kpiMonthBreakdown");
       if (kpiMonthBreakdownEl) {
-        kpiMonthBreakdownEl.textContent = `Nequi $${fmt(stats.month.nequi)} / Davi $${fmt(stats.month.davi)}`;
+        kpiMonthBreakdownEl.textContent = `Nequi $${fmt(stats.month.nequi)} / Bancolombia $${fmt(stats.month.bancolombia)} / Davi $${fmt(stats.month.davi)}`;
       }
 
       const posTurnSummaryEl = document.getElementById("posTurnSummary");
@@ -8088,13 +8159,16 @@
 
       filteredTransactions.sort((a, b) => getTxTimestamp(b) - getTxTimestamp(a));
 
-      let validSum = 0, validCount = 0, nequiSum = 0, daviSum = 0, latencySum = 0, latencyCount = 0;
+      let validSum = 0, validCount = 0, nequiSum = 0, bancolombiaSum = 0, daviSum = 0, latencySum = 0, latencyCount = 0;
       for (const tx of filteredTransactions) {
         if (isCountableMoney(tx)) {
           const amt = Number(tx.amount);
+          const w = detectWallet(tx);
           validSum += amt;
           validCount++;
-          if (detectWallet(tx) === "NEQUI") nequiSum += amt; else daviSum += amt;
+          if (w === "NEQUI") nequiSum += amt;
+          else if (w === "BANCOLOMBIA") bancolombiaSum += amt;
+          else daviSum += amt;
           const lat = Number(tx.latency_ms);
           if (lat > 0 && lat < 60000) { latencySum += lat; latencyCount++; }
         }
@@ -8109,16 +8183,23 @@
       document.getElementById("arqueoTxSummary").textContent = `(${validCount} ${validCount === 1 ? "pago confirmado" : "pagos confirmados"})`;
 
       document.getElementById("statNequiSum").textContent = `Nequi: $ ${fmt(nequiSum)}`;
+      const statBancolombiaEl = document.getElementById("statBancolombiaSum");
+      if (statBancolombiaEl) statBancolombiaEl.textContent = `Bancolombia: $ ${fmt(bancolombiaSum)}`;
       document.getElementById("statDaviSum").textContent = `Davi: $ ${fmt(daviSum)}`;
-      const splitTotal = nequiSum + daviSum;
+      const splitTotal = nequiSum + bancolombiaSum + daviSum;
+      const bancolombiaBarEl = document.getElementById("statBancolombiaBar");
       if (splitTotal > 0) {
         const nequiPct = Math.round((nequiSum / splitTotal) * 100);
+        const bancolombiaPct = Math.round((bancolombiaSum / splitTotal) * 100);
+        const daviPct = Math.max(0, 100 - nequiPct - bancolombiaPct);
         document.getElementById("statNequiBar").style.width = `${nequiPct}%`;
-        document.getElementById("statDaviBar").style.width = `${100 - nequiPct}%`;
-        document.getElementById("statSplitRatio").textContent = `${nequiPct}% Nequi / ${100 - nequiPct}% Davi`;
+        if (bancolombiaBarEl) bancolombiaBarEl.style.width = `${bancolombiaPct}%`;
+        document.getElementById("statDaviBar").style.width = `${daviPct}%`;
+        document.getElementById("statSplitRatio").textContent = `${nequiPct}% Nequi · ${bancolombiaPct}% Bancolombia · ${daviPct}% Davi`;
       } else {
-        document.getElementById("statNequiBar").style.width = "50%";
-        document.getElementById("statDaviBar").style.width = "50%";
+        document.getElementById("statNequiBar").style.width = "34%";
+        if (bancolombiaBarEl) bancolombiaBarEl.style.width = "33%";
+        document.getElementById("statDaviBar").style.width = "33%";
         document.getElementById("statSplitRatio").textContent = "Sin movimientos";
       }
 
@@ -8531,10 +8612,13 @@
       for (const tx of getScopedTransactions()) {
         if (!isCountableMoney(tx)) continue;
         const dayKey = getColombiaDateKey(getTxTimestamp(tx));
-        if (!byDay.has(dayKey)) byDay.set(dayKey, { dayKey, nequiCount: 0, nequiSum: 0, daviCount: 0, daviSum: 0, totalCount: 0, totalSum: 0 });
+        if (!byDay.has(dayKey)) byDay.set(dayKey, { dayKey, nequiCount: 0, nequiSum: 0, bancolombiaCount: 0, bancolombiaSum: 0, daviCount: 0, daviSum: 0, totalCount: 0, totalSum: 0 });
         const e = byDay.get(dayKey);
         const amt = Number(tx.amount);
-        if (detectWallet(tx) === "NEQUI") { e.nequiCount++; e.nequiSum += amt; } else { e.daviCount++; e.daviSum += amt; }
+        const w = detectWallet(tx);
+        if (w === "NEQUI") { e.nequiCount++; e.nequiSum += amt; }
+        else if (w === "BANCOLOMBIA") { e.bancolombiaCount++; e.bancolombiaSum += amt; }
+        else { e.daviCount++; e.daviSum += amt; }
         e.totalCount++;
         e.totalSum += amt;
       }
@@ -8553,7 +8637,7 @@
             <p class="text-xs">Los cierres se generarán automáticamente a medida que recibas transferencias.</p>
           </div>
         `;
-        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-xs font-mono text-ty-muted">${emptyMsg}</td></tr>`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-xs font-mono text-ty-muted">${emptyMsg}</td></tr>`;
         if (mobList) mobList.innerHTML = emptyMsg;
         return;
       }
@@ -8572,6 +8656,12 @@
               <div class="inline-flex flex-col items-end">
                 <span class="text-xs font-bold text-pink-300">$ ${fmt(r.nequiSum)}</span>
                 <span class="text-[11px] text-ty-muted font-medium">${r.nequiCount} ${r.nequiCount === 1 ? 'pago' : 'pagos'}</span>
+              </div>
+            </td>
+            <td class="py-4 px-4 text-right">
+              <div class="inline-flex flex-col items-end">
+                <span class="text-xs font-bold text-amber-400">$ ${fmt(r.bancolombiaSum)}</span>
+                <span class="text-[11px] text-ty-muted font-medium">${r.bancolombiaCount} ${r.bancolombiaCount === 1 ? 'pago' : 'pagos'}</span>
               </div>
             </td>
             <td class="py-4 px-4 text-right">
@@ -8611,10 +8701,14 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
               <div class="p-2 rounded-xl bg-ty-surface border border-ty-border flex items-center justify-between">
                 <span class="text-ty-muted">Nequi:</span>
                 <span class="font-bold text-pink-300">$ ${fmt(r.nequiSum)}</span>
+              </div>
+              <div class="p-2 rounded-xl bg-ty-surface border border-ty-border flex items-center justify-between">
+                <span class="text-ty-muted">Bancolombia:</span>
+                <span class="font-bold text-amber-400">$ ${fmt(r.bancolombiaSum)}</span>
               </div>
               <div class="p-2 rounded-xl bg-ty-surface border border-ty-border flex items-center justify-between">
                 <span class="text-ty-muted">DaviPlata:</span>
@@ -8690,11 +8784,11 @@
 
     function exportDailyClosingExcel() {
       const rows = Array.from(document.querySelectorAll("#dailyClosingBody tr")).map((tr) =>
-        Array.from(tr.querySelectorAll("td")).slice(0, 5).map((td) => td.innerText.replace(/\n/g, " ").trim())
+        Array.from(tr.querySelectorAll("td")).slice(0, 6).map((td) => td.innerText.replace(/\n/g, " ").trim())
       );
-      if (!rows.length || rows[0].length < 5) { showToast("Sin cierres diarios para exportar", true); return; }
-      const headers = ["Fecha (Colombia)", "Nequi (# / COP)", "DaviPlata (# / COP)", "Total Pagos", "Total Recibido COP"];
-      const colWidths = [22, 24, 24, 14, 22];
+      if (!rows.length || rows[0].length < 6) { showToast("Sin cierres diarios para exportar", true); return; }
+      const headers = ["Fecha (Colombia)", "Nequi (# / COP)", "Bancolombia (# / COP)", "DaviPlata (# / COP)", "Total Pagos", "Total Recibido COP"];
+      const colWidths = [22, 24, 24, 24, 14, 22];
       const ok = downloadExcelFile(`transferya_cierres_${getColombiaDateKey(new Date())}.xlsx`, "Cierres Diarios", headers, rows, colWidths);
       showToast(ok ? "Cierres en Excel (.xlsx) descargados" : "Cierres diarios descargados");
     }
@@ -8735,6 +8829,8 @@
 
       let nequiSum = 0;
       let nequiCount = 0;
+      let bancolombiaSum = 0;
+      let bancolombiaCount = 0;
       let daviSum = 0;
       let daviCount = 0;
       let firstTimestamp = null;
@@ -8751,14 +8847,17 @@
         if (wallet === "NEQUI") {
           nequiSum += amt;
           nequiCount++;
+        } else if (wallet === "BANCOLOMBIA") {
+          bancolombiaSum += amt;
+          bancolombiaCount++;
         } else {
           daviSum += amt;
           daviCount++;
         }
       }
 
-      const totalSum = nequiSum + daviSum;
-      const totalCount = nequiCount + daviCount;
+      const totalSum = nequiSum + bancolombiaSum + daviSum;
+      const totalCount = nequiCount + bancolombiaCount + daviCount;
       const avgTicket = totalCount > 0 ? Math.round(totalSum / totalCount) : 0;
 
       const firstPaymentTime = firstTimestamp ? getColombiaDateTimeLabel(firstTimestamp) : "Sin movimientos";
@@ -8784,6 +8883,8 @@
         validList,
         nequiSum,
         nequiCount,
+        bancolombiaSum,
+        bancolombiaCount,
         daviSum,
         daviCount,
         totalSum,
@@ -8842,6 +8943,11 @@
       document.getElementById("turnNequiSum").textContent = `$ ${fmt(s.nequiSum)} COP`;
       document.getElementById("turnNequiCount").textContent = `${s.nequiCount} ${s.nequiCount === 1 ? "pago" : "pagos"}`;
 
+      const turnBancoSumEl = document.getElementById("turnBancolombiaSum");
+      if (turnBancoSumEl) turnBancoSumEl.textContent = `$ ${fmt(s.bancolombiaSum)} COP`;
+      const turnBancoCountEl = document.getElementById("turnBancolombiaCount");
+      if (turnBancoCountEl) turnBancoCountEl.textContent = `${s.bancolombiaCount} ${s.bancolombiaCount === 1 ? "pago" : "pagos"}`;
+
       document.getElementById("turnDaviSum").textContent = `$ ${fmt(s.daviSum)} COP`;
       document.getElementById("turnDaviCount").textContent = `${s.daviCount} ${s.daviCount === 1 ? "pago" : "pagos"}`;
 
@@ -8863,6 +8969,11 @@
 
       document.getElementById("printNequiCount").textContent = s.nequiCount;
       document.getElementById("printNequiSum").textContent = `$ ${fmt(s.nequiSum)}`;
+
+      const printBancoCountEl = document.getElementById("printBancolombiaCount");
+      if (printBancoCountEl) printBancoCountEl.textContent = s.bancolombiaCount;
+      const printBancoSumEl = document.getElementById("printBancolombiaSum");
+      if (printBancoSumEl) printBancoSumEl.textContent = `$ ${fmt(s.bancolombiaSum)}`;
 
       document.getElementById("printDaviCount").textContent = s.daviCount;
       document.getElementById("printDaviSum").textContent = `$ ${fmt(s.daviSum)}`;
@@ -8909,6 +9020,7 @@
         `⏱️ *Rango:* ${s.scopeLabel}\n` +
         `──────────────────────\n` +
         `🟣 *Total Nequi:* $ ${fmt(s.nequiSum)} COP (${s.nequiCount} ${s.nequiCount === 1 ? "pago" : "pagos"})\n` +
+        `🟡 *Total Bancolombia:* $ ${fmt(s.bancolombiaSum)} COP (${s.bancolombiaCount} ${s.bancolombiaCount === 1 ? "pago" : "pagos"})\n` +
         `🔴 *Total DaviPlata:* $ ${fmt(s.daviSum)} COP (${s.daviCount} ${s.daviCount === 1 ? "pago" : "pagos"})\n` +
         `──────────────────────\n` +
         `💰 *GRAN TOTAL DEL TURNO:* $ ${fmt(s.totalSum)} COP (${s.totalCount} pagos)\n` +

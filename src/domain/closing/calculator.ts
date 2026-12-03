@@ -6,6 +6,7 @@
 export interface TransactionSummaryItem {
   id?: string;
   amount: number | string;
+  wallet?: string;
   wallet_package?: string;
   raw_title?: string;
   raw_text?: string;
@@ -22,6 +23,8 @@ export interface TurnClosingSummary {
   scopeLabel: string;
   nequiSum: number;
   nequiCount: number;
+  bancolombiaSum?: number;
+  bancolombiaCount?: number;
   daviSum: number;
   daviCount: number;
   totalSum: number;
@@ -29,12 +32,28 @@ export interface TurnClosingSummary {
   avgTicket: number;
 }
 
-const VALID_STATUSES = new Set(['VALIDATED', 'CONFIRMED', 'DELIVERED', 'COMPLETED']);
+const VALID_STATUSES = new Set([
+  'PROCESSED',
+  'DISPATCH_FAILED',
+  'ROUTING_FAILED',
+  'VALIDATED',
+  'CONFIRMED',
+  'DELIVERED',
+  'COMPLETED',
+]);
 
-export function detectWallet(item: Pick<TransactionSummaryItem, 'wallet_package' | 'raw_title' | 'raw_text'>): 'NEQUI' | 'DAVIPLATA' {
+export function detectWallet(
+  item: Pick<TransactionSummaryItem, 'wallet' | 'wallet_package' | 'raw_title' | 'raw_text'>,
+): 'NEQUI' | 'BANCOLOMBIA' | 'DAVIPLATA' {
+  if (item.wallet === 'BANCOLOMBIA') return 'BANCOLOMBIA';
+  if (item.wallet === 'DAVIPLATA') return 'DAVIPLATA';
+  if (item.wallet === 'NEQUI') return 'NEQUI';
   const pkg = (item.wallet_package || '').toLowerCase();
   const title = (item.raw_title || '').toLowerCase();
   const text = (item.raw_text || '').toLowerCase();
+  if (pkg.includes('bancolombia') || title.includes('bancolombia') || text.includes('bancolombia')) {
+    return 'BANCOLOMBIA';
+  }
   if (pkg.includes('daviplata') || title.includes('daviplata') || text.includes('daviplata')) {
     return 'DAVIPLATA';
   }
@@ -53,6 +72,8 @@ export function calculateTurnClosing(params: {
 }): TurnClosingSummary {
   let nequiSum = 0;
   let nequiCount = 0;
+  let bancolombiaSum = 0;
+  let bancolombiaCount = 0;
   let daviSum = 0;
   let daviCount = 0;
 
@@ -63,14 +84,17 @@ export function calculateTurnClosing(params: {
     if (wallet === 'NEQUI') {
       nequiSum += amt;
       nequiCount++;
+    } else if (wallet === 'BANCOLOMBIA') {
+      bancolombiaSum += amt;
+      bancolombiaCount++;
     } else {
       daviSum += amt;
       daviCount++;
     }
   }
 
-  const totalSum = nequiSum + daviSum;
-  const totalCount = nequiCount + daviCount;
+  const totalSum = nequiSum + bancolombiaSum + daviSum;
+  const totalCount = nequiCount + bancolombiaCount + daviCount;
   const avgTicket = totalCount > 0 ? Math.round(totalSum / totalCount) : 0;
 
   return {
@@ -79,6 +103,8 @@ export function calculateTurnClosing(params: {
     scopeLabel: params.scopeLabel || 'Turno Actual',
     nequiSum,
     nequiCount,
+    bancolombiaSum,
+    bancolombiaCount,
     daviSum,
     daviCount,
     totalSum,
@@ -87,9 +113,14 @@ export function calculateTurnClosing(params: {
   };
 }
 
-export function formatClosingWhatsAppMessage(summary: TurnClosingSummary, options?: { formattedDate?: string; firstPayment?: string; lastPayment?: string }): string {
+export function formatClosingWhatsAppMessage(
+  summary: TurnClosingSummary,
+  options?: { formattedDate?: string; firstPayment?: string; lastPayment?: string },
+): string {
   const fmt = (n: number) => Number(n || 0).toLocaleString('es-CO');
   const dateStr = options?.formattedDate || 'Hoy';
+  const bancolombiaSum = summary.bancolombiaSum ?? 0;
+  const bancolombiaCount = summary.bancolombiaCount ?? 0;
 
   return (
     `📊 *CIERRE DE CAJA — ${summary.merchantName.toUpperCase()}*\n` +
@@ -98,6 +129,7 @@ export function formatClosingWhatsAppMessage(summary: TurnClosingSummary, option
     `⏱️ *Rango:* ${summary.scopeLabel}\n` +
     `━━━━━━━━━━━━━━━━━━━━━━\n` +
     `🟣 *Total Nequi:* $ ${fmt(summary.nequiSum)} COP (${summary.nequiCount} ${summary.nequiCount === 1 ? 'pago' : 'pagos'})\n` +
+    `🟡 *Total Bancolombia:* $ ${fmt(bancolombiaSum)} COP (${bancolombiaCount} ${bancolombiaCount === 1 ? 'pago' : 'pagos'})\n` +
     `🔴 *Total DaviPlata:* $ ${fmt(summary.daviSum)} COP (${summary.daviCount} ${summary.daviCount === 1 ? 'pago' : 'pagos'})\n` +
     `━━━━━━━━━━━━━━━━━━━━━━\n` +
     `💰 *GRAN TOTAL DEL TURNO:* $ ${fmt(summary.totalSum)} COP (${summary.totalCount} pagos)\n` +

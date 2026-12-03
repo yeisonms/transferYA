@@ -449,6 +449,45 @@ describe('Motor de Parsing de Notificaciones Bancarias (Ticket 08)', () => {
       expect(resClave.success).toBe(false);
       expect(resAviso.success).toBe(false);
     });
+
+    it('debe parsear SMS reales de QR/Llave Bancolombia desde 85540 (caso Muzo a mil con centavos .00 y miles con coma)', () => {
+      const sms1 =
+        'Bancolombia: MUZO A MIL, recibiste un pago de LUIS QUIROGA por $5,800.00 en tu cuenta *4016 conectado a la llave 0091585782 el 02/12/2026 a las 18:13. Con codigo QR es facil y de una. Dudas al 018000912345.';
+      const sms2 =
+        'Bancolombia: MUZO A MIL, recibiste un pago de YEISON STIVEN MURCIA CALVO por $11.00 en tu cuenta *4016 conectado a la llave 0091585782 el 02/12/2026 a las 18:46. Con codigo QR es facil y de una. Dudas al 018000912345.';
+
+      const r1 = parseBankingNotification(
+        sms1,
+        '85540',
+        'com.google.android.apps.messaging',
+      );
+      const r2 = parseBankingNotification(
+        sms2,
+        '85540',
+        'com.bancolombia.personas',
+      );
+
+      expect(r1).toEqual({
+        success: true,
+        payment: {
+          wallet: 'BANCOLOMBIA',
+          amount: 5800,
+          senderName: 'Luis Quiroga',
+          reference: '*4016',
+          rawText: sms1,
+        },
+      });
+      expect(r2).toEqual({
+        success: true,
+        payment: {
+          wallet: 'BANCOLOMBIA',
+          amount: 11,
+          senderName: 'Yeison Stiven Murcia Calvo',
+          reference: '*4016',
+          rawText: sms2,
+        },
+      });
+    });
   });
 });
 

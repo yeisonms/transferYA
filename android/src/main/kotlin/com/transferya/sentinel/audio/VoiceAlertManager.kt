@@ -100,15 +100,18 @@ object PaymentNotificationParser {
 
         val amountMatch = currencyAmountRegex.find(combined) ?: contextualAmountRegex.find(combined)
         val rawAmount = amountMatch?.groups?.get(1)?.value?.trim()
-        val cleanAmount = rawAmount?.trimEnd('.', ',')
+        val cleanAmount = rawAmount
+            ?.trimEnd('.', ',')
+            ?.replace(Regex("""[.,]00$"""), "")
+            ?.replace(Regex("""(?<=\d),(?=\d{3}\b)"""), ".")
 
-        // Regex para detectar remitente
+        // Regex para detectar remitente (soporta nombres completos de hasta 4+ palabras, ej. 60 caracteres)
         // 1. Detectar remitente antes de "te envió / te transfirió": "Carlos Pérez te envió $50.000"
-        val prefixPayerRegex = Regex("""^([A-Za-zÁ-ÿ\s]{3,25})\s+te\s+(?:envi[oó]|transfiri[oó])""", RegexOption.IGNORE_CASE)
+        val prefixPayerRegex = Regex("""^([A-Za-zÁ-ÿ\s]{3,60}?)\s+te\s+(?:envi[oó]|transfiri[oó])""", RegexOption.IGNORE_CASE)
         val prefixMatch = prefixPayerRegex.find(text)
 
-        // 2. Detectar remitente después de "de / desde": "Recibiste $50.000 de Carlos Pérez"
-        val suffixPayerRegex = Regex("""(?:de|desde)\s+([A-Za-zÁ-ÿ\s]{3,25})(?:\.|\s+a\s+través|\s+por|$)""", RegexOption.IGNORE_CASE)
+        // 2. Detectar remitente después de "de / desde": "Recibiste $50.000 de Carlos Pérez" o "recibiste un pago de YEISON STIVEN MURCIA CALVO por $11.00"
+        val suffixPayerRegex = Regex("""(?:de|desde)\s+([A-Za-zÁ-ÿ\s]{3,60}?)(?:\.|\s+a\s+través|\s+a\s+traves|\s+por\b|\s+el\s+\d|\s+en\s+tu\s+cuenta|$)""", RegexOption.IGNORE_CASE)
         val suffixMatch = suffixPayerRegex.find(text)
 
         val rawPayer = (prefixMatch?.groups?.get(1)?.value ?: suffixMatch?.groups?.get(1)?.value)?.trim()
