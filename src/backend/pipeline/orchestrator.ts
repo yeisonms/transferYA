@@ -578,12 +578,22 @@ export class PaymentProcessingPipeline {
           }
         }
 
+        // Identificar si el pago ya fue capturado localmente en un Android Centinela para no rebotarle eco FCM
+        const pkgLower = (notification.walletPackage || '').toLowerCase();
+        const isCloudOrIosOrigin =
+          notification.deviceId.startsWith('cloud_email_') ||
+          notification.deviceId.startsWith('ios_shortcut_') ||
+          pkgLower.includes('.inbound.email') ||
+          pkgLower.includes('com.apple.shortcuts');
+        const localOriginDeviceId = isCloudOrIosOrigin ? undefined : notification.deviceId;
+
         // Despacho Web Push con await acotado (evita que Vercel Serverless mate la promesa antes de enviar a FCM)
         await this.dispatchWebPush(
           routeResult.merchant.id,
           routeResult.merchant.name,
           receipt,
           notificationId,
+          localOriginDeviceId,
         );
 
         return {
@@ -701,12 +711,22 @@ export class PaymentProcessingPipeline {
           }
         }
 
+        // Identificar si el pago ya fue capturado localmente en un Android Centinela para no rebotarle eco FCM
+        const pkgLower = (notification.walletPackage || '').toLowerCase();
+        const isCloudOrIosOrigin =
+          notification.deviceId.startsWith('cloud_email_') ||
+          notification.deviceId.startsWith('ios_shortcut_') ||
+          pkgLower.includes('.inbound.email') ||
+          pkgLower.includes('com.apple.shortcuts');
+        const localOriginDeviceId = isCloudOrIosOrigin ? undefined : notification.deviceId;
+
         // Despacho Web Push con await acotado (evita que Vercel Serverless mate la promesa antes de enviar a FCM)
         await this.dispatchWebPush(
           routeResult.merchant.id,
           routeResult.merchant.name,
           receipt,
           notificationId,
+          localOriginDeviceId,
         );
 
         return {
@@ -754,6 +774,7 @@ export class PaymentProcessingPipeline {
     merchantName: string,
     receipt: ParsedPaymentReceipt,
     notificationId: string,
+    sourceDeviceId?: string,
   ): Promise<void> {
     if (!this.deps.webPushService) return;
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
@@ -771,6 +792,7 @@ export class PaymentProcessingPipeline {
           senderName: receipt.senderName,
           reference: receipt.reference,
           merchantName,
+          ...(sourceDeviceId ? { sourceDeviceId } : {}),
         },
       });
 

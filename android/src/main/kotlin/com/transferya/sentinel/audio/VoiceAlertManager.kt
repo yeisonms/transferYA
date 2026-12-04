@@ -189,6 +189,71 @@ object PaymentNotificationParser {
 }
 
 /**
+ * Deduplicador cruzado en memoria (Listener Local vs FCM Soundbox en la nube / Respaldo Gmail):
+ * - Suprime repeticiones del mismo pago en ventana de 25s incluso cuando un canal trae remitente
+ *   y el otro no (ej. push local sin nombre + correo Gmail con nombre 15s después).
+ * - Preserva intactos dos pagos consecutivos del mismo monto cuando corresponden a pagadores
+ *   distintos identificados (ej. Carlos y María pagando $5.000 con 3 segundos de diferencia).
+ */
+class CrossChannelAlertDeduplicator(
+    private val crossChannelWindowMs: Long = 25_000L,
+    private val anonymousBurstWindowMs: Long = 12_000L
+) {
+    private val exactPayerAlerts = mutableMapOf<String, Long>()
+    private val anonymousAlerts = mutableMapOf<String, Long>()
+    private val knownPayerByBase = mutableMapOf<String, Long>()
+    private val announcedIds = LinkedHashSet<String>()
+
+    @Synchronized
+    fun shouldSuppressAndRecord(
+        notificationId: String?,
+        wallet: String,
+        amountOrClean: String?,
+        payer: String?,
+        nowMs: Long
+    ): Boolean {
+        val cleanId = notificationId?.trim().orEmpty()
+        if (cleanId.isNotEmpty() && announcedIds.contains(cleanId)) {
+            return true
+        }
+
+        val fullKey = PaymentNotificationParser.canonicalDeduplicationKey(wallet, amountOrClean, payer)
+        val baseKey = PaymentNotificationParser.canonicalDeduplicationKey(wallet, amountOrClean, null)
+        val hasKnownPayer = fullKey != baseKey
+
+        val isDuplicate = if (hasKnownPayer) {
+            val lastExact = exactPayerAlerts[fullKey] ?: -1_000_000L
+            val lastAnon = anonymousAlerts[baseKey] ?: -1_000_000L
+            (nowMs - lastExact) < crossChannelWindowMs || (nowMs - lastAnon) < crossChannelWindowMs
+        } else {
+            val lastAnon = anonymousAlerts[baseKey] ?: -1_000_000L
+            val lastKnown = knownPayerByBase[baseKey] ?: -1_000_000L
+            (nowMs - lastAnon) < anonymousBurstWindowMs || (nowMs - lastKnown) < crossChannelWindowMs
+        }
+
+        if (isDuplicate) {
+            return true
+        }
+
+        if (hasKnownPayer) {
+            exactPayerAlerts[fullKey] = nowMs
+            knownPayerByBase[baseKey] = nowMs
+        } else {
+            anonymousAlerts[baseKey] = nowMs
+        }
+
+        if (cleanId.isNotEmpty()) {
+            if (announcedIds.size >= 200) {
+                val oldest = announcedIds.firstOrNull()
+                if (oldest != null) announcedIds.remove(oldest)
+            }
+            announcedIds.add(cleanId)
+        }
+        return false
+    }
+}
+
+/**
  * Gestor de Alertas Sonoras y Síntesis de Voz en Segundo Plano (Ticket Fase 1 - Soundbox Nativo).
  * Blindado contra suspensión de CPU (PARTIAL_WAKE_LOCK dedicado), desconexión silenciosa
  * del Binder de Google TTS en pantalla bloqueada y colisiones de canal de audio (AudioFocus + USAGE_MEDIA).
@@ -228,9 +293,8 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var safetyCleanupRunnable: Runnable? = null
 
-    // Cache de deduplicación en memoria para evitar repeticiones entre listener local y FCM Soundbox (< 12s)
-    private val recentAlerts = mutableMapOf<String, Long>()
-    private val announcedNotificationIds = LinkedHashSet<String>()
+    // Deduplicador cruzado (25s) para evitar doble voz entre Listener Local y FCM Soundbox
+    private val alertDeduplicator = CrossChannelAlertDeduplicator()
 
     private fun getHandler(): Handler {
         if (mainHandler == null) {
@@ -599,25 +663,14 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
         }
 
         val alert = parseNotificationText(packageName, rawTitle, rawText)
-
-        // Ventana de deduplicación cruzada (12s): evita doble anuncio si llega también por FCM Soundbox
         val alertKey = PaymentNotificationParser.canonicalDeduplicationKey(
             alert.wallet,
             alert.amountClean,
             alert.payer
         )
         val now = System.currentTimeMillis()
-        val isDuplicate = synchronized(recentAlerts) {
-            val last = recentAlerts[alertKey] ?: 0L
-            if (now - last < 12_000L) {
-                true
-            } else {
-                recentAlerts[alertKey] = now
-                false
-            }
-        }
-        if (isDuplicate) {
-            Log.d(TAG, "Alerta sonora descartada por deduplicación en ráfaga (< 12s): $alertKey")
+        if (alertDeduplicator.shouldSuppressAndRecord(null, alert.wallet, alert.amountClean, alert.payer, now)) {
+            Log.d(TAG, "Alerta sonora local descartada por deduplicación cruzada (< 25s): $alertKey")
             return
         }
 
@@ -669,28 +722,7 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
             alert.payer
         )
 
-        val isDuplicate = synchronized(recentAlerts) {
-            if (cleanId.isNotEmpty() && announcedNotificationIds.contains(cleanId)) {
-                true
-            } else {
-                val last = recentAlerts[alertKey] ?: 0L
-                if (now - last < 12_000L) {
-                    true
-                } else {
-                    recentAlerts[alertKey] = now
-                    if (cleanId.isNotEmpty()) {
-                        if (announcedNotificationIds.size >= 200) {
-                            val first = announcedNotificationIds.firstOrNull()
-                            if (first != null) announcedNotificationIds.remove(first)
-                        }
-                        announcedNotificationIds.add(cleanId)
-                    }
-                    false
-                }
-            }
-        }
-
-        if (isDuplicate) {
+        if (alertDeduplicator.shouldSuppressAndRecord(cleanId, alert.wallet, amountCop.toString(), alert.payer, now)) {
             Log.i(TAG, "Alerta FCM Soundbox omitida (ya anunciada localmente o duplicada): $alertKey")
             return false
         }

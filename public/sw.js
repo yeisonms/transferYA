@@ -1,5 +1,5 @@
 // TransferYA Service Worker
-const CACHE_NAME = 'transferya-cache-v70';
+const CACHE_NAME = 'transferya-cache-v71';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -141,38 +141,57 @@ self.addEventListener('push', (event) => {
   }
 
   const title = data.title || '⚡ ¡Pago Verificado! · TransferYA';
-  const options = {
-    body: data.body || 'Recibiste una nueva transferencia verificada.',
-    icon: data.icon || '/icons/icon-192.png',
-    badge: data.badge || '/icons/favicon-96x96.png',
-    tag: data.tag || 'transferya-payment',
-    renotify: true,
-    requireInteraction: true,
-    vibrate: [300, 120, 300, 120, 400],
-    timestamp: data.timestamp || Date.now(),
-    data: {
-      url: data.url || '/',
-      timestamp: data.timestamp || Date.now(),
-    },
-    actions: [
-      { action: 'open', title: '👁️ Ver en Pantalla Mostrador' }
-    ]
-  };
-  if (data.image) {
-    options.image = data.image;
-  }
+  const notifTag = data.tag || 'transferya-payment';
 
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(title, options),
-      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-        windowClients.forEach((client) => {
-          try {
-            client.postMessage({ type: 'TRANSFERYA_PUSH_RECEIVED', data });
-          } catch { }
-        });
-      }),
-    ])
+    (async () => {
+      const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const hasVisibleClient = windowClients.some(
+        (c) => Boolean(c.focused) || c.visibilityState === 'visible',
+      );
+
+      let alreadyDisplayed = false;
+      try {
+        const existing = await self.registration.getNotifications({ tag: notifTag });
+        alreadyDisplayed = Array.isArray(existing) && existing.length > 0;
+      } catch { }
+
+      // Si la PWA está abierta en primer plano o la notificación ya existe, silenciar el sonido del SO
+      // para evitar sonar encima del timbre + voz de Pantalla Mostrador (sin combinar silent + vibrate).
+      const shouldSilenceOsBeep = hasVisibleClient || alreadyDisplayed;
+
+      const options = {
+        body: data.body || 'Recibiste una nueva transferencia verificada.',
+        icon: data.icon || '/icons/icon-192.png',
+        badge: data.badge || '/icons/favicon-96x96.png',
+        tag: notifTag,
+        renotify: !shouldSilenceOsBeep,
+        silent: shouldSilenceOsBeep,
+        requireInteraction: true,
+        timestamp: data.timestamp || Date.now(),
+        data: {
+          url: data.url || '/',
+          timestamp: data.timestamp || Date.now(),
+        },
+        actions: [
+          { action: 'open', title: '👁️ Ver en Pantalla Mostrador' }
+        ]
+      };
+      if (!shouldSilenceOsBeep) {
+        options.vibrate = [300, 120, 300, 120, 400];
+      }
+      if (data.image) {
+        options.image = data.image;
+      }
+
+      windowClients.forEach((client) => {
+        try {
+          client.postMessage({ type: 'TRANSFERYA_PUSH_RECEIVED', data });
+        } catch { }
+      });
+
+      await self.registration.showNotification(title, options);
+    })(),
   );
 });
 

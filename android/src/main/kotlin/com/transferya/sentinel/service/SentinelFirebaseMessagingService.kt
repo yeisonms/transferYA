@@ -62,7 +62,8 @@ class SentinelFirebaseMessagingService : FirebaseMessagingService() {
 
     companion object {
         private const val TAG = "SentinelFcmService"
-        private const val PAYMENT_ALERT_CHANNEL_ID = "transferya_cloud_payments_channel"
+        // Canal visual silencioso (sin sonido del SO) para que suene únicamente el timbre + voz de VoiceAlertManager
+        private const val PAYMENT_ALERT_CHANNEL_ID = "transferya_cloud_payments_silent_v2"
     }
 
     override fun onNewToken(token: String) {
@@ -121,7 +122,8 @@ class SentinelFirebaseMessagingService : FirebaseMessagingService() {
                     "Pagos Verificados TransferYA",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Confirmaciones instantáneas de pagos recibidos en la nube"
+                    description = "Confirmaciones visuales de pagos en la nube (el audio lo emite la voz de TransferYA)"
+                    setSound(null, null)
                     enableVibration(true)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 }

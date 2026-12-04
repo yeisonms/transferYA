@@ -220,4 +220,22 @@ class VoiceAlertManagerTest {
         )
         assertNotEquals(firstCustomerKey, otherCustomerKey)
     }
+
+    @Test
+    fun `CrossChannelAlertDeduplicator suprime ecos locales-cloud con o sin nombre en 25s pero permite clientes distintos seguidos`() {
+        val dedup = CrossChannelAlertDeduplicator()
+        val t0 = 1_700_000_000_000L
+
+        // 1. Notificación local llega sin remitente ("Recibiste $50.000") -> suena
+        assertFalse(dedup.shouldSuppressAndRecord(null, "Nequi", "50.000", null, t0))
+        // 2. 18s después llega eco de Respaldo Gmail con remitente ("Carlos Perez") -> se suprime (no suena doble)
+        assertTrue(dedup.shouldSuppressAndRecord("notif_gmail_1", "NEQUI", "50000", "Carlos Perez", t0 + 18_000L))
+
+        // 3. Dos clientes distintos en fila ("Carlos" y "Maria") pagan $5.000 con 3s de diferencia -> AMBOS suenan
+        assertFalse(dedup.shouldSuppressAndRecord("notif_1", "BANCOLOMBIA", "5.000", "Carlos Perez", t0 + 30_000L))
+        assertFalse(dedup.shouldSuppressAndRecord("notif_2", "BANCOLOMBIA", "5000", "Maria Gomez", t0 + 33_000L))
+
+        // 4. Mismo notificationId repetido nunca vuelve a sonar aunque pase tiempo
+        assertTrue(dedup.shouldSuppressAndRecord("notif_2", "BANCOLOMBIA", "5000", "Maria Gomez", t0 + 90_000L))
+    }
 }

@@ -133,12 +133,33 @@ export class WebPushService {
       return { total: 0, sent: 0, failed: 0, details: [] };
     }
 
+    // Evitar eco doble: si el pago fue capturado localmente por un Android Centinela (sourceDeviceId),
+    // no rebotar FCM al mismo teléfono que ya lo cantó en local; sí enviarlo a otras cajas y navegadores Web Push.
+    const sourceDeviceId =
+      payload.data && typeof payload.data.sourceDeviceId === 'string'
+        ? payload.data.sourceDeviceId.trim()
+        : '';
+
+    const targetSubscriptions = sourceDeviceId
+      ? subscriptions.filter(
+          (sub) =>
+            !(
+              sub.endpoint.startsWith(FCM_ENDPOINT_PREFIX) &&
+              sub.keys?.auth === sourceDeviceId
+            ),
+        )
+      : subscriptions;
+
+    if (targetSubscriptions.length === 0) {
+      return { total: 0, sent: 0, failed: 0, details: [] };
+    }
+
     let sent = 0;
     let failed = 0;
     const details: Array<{ endpointSuffix: string; success: boolean; statusCode?: number; error?: string }> = [];
 
     await Promise.all(
-      subscriptions.map(async (sub) => {
+      targetSubscriptions.map(async (sub) => {
         const result = await this.sendToSubscription(sub, payload);
         if (result.success) sent++;
         else failed++;
@@ -151,6 +172,6 @@ export class WebPushService {
       }),
     );
 
-    return { total: subscriptions.length, sent, failed, details };
+    return { total: targetSubscriptions.length, sent, failed, details };
   }
 }

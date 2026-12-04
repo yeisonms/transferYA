@@ -148,6 +148,61 @@ describe('FCM Cloud Soundbox & Heartbeat Token Sync', () => {
     expect(deleteSubscription).toHaveBeenCalledWith('fcm://stale_token_s24_ultra');
   });
 
+  it('omite enviar eco FCM al mismo Android sourceDeviceId que capturó el pago local pero sí notifica a otras cajas', async () => {
+    const repo = {
+      saveSubscription: vi.fn(),
+      deleteSubscription: vi.fn(),
+      getSubscriptionsByMerchantId: vi.fn().mockResolvedValue([
+        {
+          merchantId: 'merchant_1',
+          endpoint: 'fcm://token_caja_1_origen',
+          keys: { p256dh: 'fcm_native', auth: 'dev_caja_1' },
+        },
+        {
+          merchantId: 'merchant_1',
+          endpoint: 'fcm://token_caja_2_secundaria',
+          keys: { p256dh: 'fcm_native', auth: 'dev_caja_2' },
+        },
+      ]),
+    };
+
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ access_token: 'ya29.mock', expires_in: 3600 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ name: 'projects/transferya-prod/messages/msg_caja_2' }),
+      });
+
+    const fcmClient = new FcmSoundboxClient({
+      serviceAccountJson: MOCK_SERVICE_ACCOUNT,
+      fetchImpl: mockFetch as any,
+    });
+
+    const service = new WebPushService(repo, { fcmClient });
+    const summary = await service.broadcastToMerchant('merchant_1', {
+      title: 'Pago Verificado',
+      body: 'Recibiste $20.000',
+      data: {
+        notificationId: 'notif_local_1',
+        amount: 20000,
+        wallet: 'NEQUI',
+        sourceDeviceId: 'dev_caja_1',
+      },
+    });
+
+    // Solo debe enviarse a dev_caja_2 (dev_caja_1 ya sonó localmente)
+    expect(summary.total).toBe(1);
+    expect(summary.sent).toBe(1);
+    const [, fcmCallInit] = mockFetch.mock.calls[1];
+    expect(JSON.parse(fcmCallInit.body).message.token).toBe('token_caja_2_secundaria');
+  });
+
   it('DeviceHeartbeatHandler registra fcm_token opcional como fcm://<token> sin romper heartbeats clásicos', async () => {
     const saveSubscription = vi.fn().mockResolvedValue(undefined);
     const now = 1_733_260_000_000;

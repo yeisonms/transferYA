@@ -7637,7 +7637,13 @@
         const oldestKey = announcedTxIds.values().next().value;
         if (oldestKey) announcedTxIds.delete(oldestKey);
       }
-      const skipSystemNotif = Boolean(options && options.skipSystemNotification);
+      // Evitar doble sonido: si la ventana está visible en primer plano o Web Push ya está sincronizado,
+      // no disparar una segunda notificación del SO encima del timbre + voz de la aplicación.
+      const skipSystemNotif = Boolean(
+        (options && options.skipSystemNotification) ||
+        document.visibilityState === "visible" ||
+        (isPushEnabled && pushSyncState === "synced")
+      );
 
       if (isDaviplataBreB(tx)) {
         flashPosYellowScreen(tx);
@@ -7757,8 +7763,16 @@
           const pushTs = Number(pushEnvelope.timestamp) || Date.now();
           const isFreshPush = Math.abs(Date.now() - pushTs) <= 60 * 1000;
 
-          // Disparo inmediato (0ms de red) antes de que Chrome vuelva a suspender la pestaña en segundo plano
-          if (notifId && Number(pushMeta.amount) > 0 && isFreshPush && !announcedTxIds.has(notifId)) {
+          // Cuando la PWA está en segundo plano (minimizada / bloqueada), disparar timbre + voz en 0ms
+          // antes de que Chrome vuelva a suspender la pestaña. Si está visible en primer plano, dejar que
+          // syncLatestTransactions / Realtime ejecute flashPosGreenScreen(tx) completo (con destello verde POS).
+          if (
+            document.visibilityState !== "visible" &&
+            notifId &&
+            Number(pushMeta.amount) > 0 &&
+            isFreshPush &&
+            !announcedTxIds.has(notifId)
+          ) {
             announcedTxIds.add(notifId);
             playChime();
             speakPaymentAnnouncement({
