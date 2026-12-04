@@ -191,4 +191,33 @@ class VoiceAlertManagerTest {
             PaymentNotificationParser.buildSpeechPhrase(alert2)
         )
     }
+
+    @Test
+    fun `canonicalDeduplicationKey unifica monto local y monto cloud del mismo pagador sin silenciar clientes distintos`() {
+        val localKey = PaymentNotificationParser.canonicalDeduplicationKey(
+            wallet = "Bancolombia",
+            amountOrClean = "50.000",
+            payer = "Brayan Miranda Ardila"
+        )
+        val cloudKey = PaymentNotificationParser.canonicalDeduplicationKey(
+            wallet = "BANCOLOMBIA",
+            amountOrClean = "50000",
+            payer = "BRAYAN MIRANDA"
+        )
+        assertEquals("BANCOLOMBIA:50000:brayan", localKey)
+        assertEquals(localKey, cloudKey)
+
+        // Dos clientes distintos pagando el mismo monto de $5.000 en fila generan claves distintas
+        val otherCustomerKey = PaymentNotificationParser.canonicalDeduplicationKey(
+            wallet = "BANCOLOMBIA",
+            amountOrClean = "5000",
+            payer = "Maria Gomez"
+        )
+        val firstCustomerKey = PaymentNotificationParser.canonicalDeduplicationKey(
+            wallet = "BANCOLOMBIA",
+            amountOrClean = "5.000",
+            payer = "Carlos Perez"
+        )
+        assertNotEquals(firstCustomerKey, otherCustomerKey)
+    }
 }

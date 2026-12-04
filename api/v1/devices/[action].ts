@@ -218,6 +218,7 @@ async function handleHeartbeat(req: IncomingMessage, res: ServerResponse): Promi
       deviceRepository: repository,
       deviceHealthRepository: repository,
       merchantRoutingRepository: repository,
+      pushSubscriptionRepository: repository,
       nonceCache: repository,
     });
 

@@ -142,6 +142,50 @@ object PaymentNotificationParser {
             "¡Pago confirmado por ${alert.wallet} recibido con éxito!"
         }
     }
+
+    /**
+     * Genera clave canónica para deduplicación cruzada (Notificación Local vs FCM Soundbox en la nube):
+     * - Normaliza billetera ("Nequi"/"NEQUI" -> "NEQUI")
+     * - Extrae solo dígitos del monto ("50.000" y "50000" -> "50000")
+     * - Incluye el primer nombre normalizado del pagador para no silenciar dos clientes distintos
+     *   que paguen el mismo monto seguido (ej. dos ventas de $5.000 en fila en "Muzo a mil").
+     */
+    fun canonicalDeduplicationKey(wallet: String, amountOrClean: String?, payer: String?): String {
+        val normWallet = when {
+            wallet.contains("bancolombia", ignoreCase = true) -> "BANCOLOMBIA"
+            wallet.contains("daviplata", ignoreCase = true) -> "DAVIPLATA"
+            wallet.contains("nequi", ignoreCase = true) -> "NEQUI"
+            else -> wallet.trim().uppercase()
+        }
+        val normDigits = amountOrClean?.replace(Regex("""[^\d]"""), "").orEmpty().ifBlank { "gen" }
+        val firstPayerWord = payer
+            ?.trim()
+            ?.split(Regex("""\s+"""))
+            ?.firstOrNull()
+            ?.lowercase()
+            ?.replace(Regex("""[^a-záéíóúñ0-9]"""), "")
+            .orEmpty()
+
+        return if (firstPayerWord.length >= 2) {
+            "$normWallet:$normDigits:$firstPayerWord"
+        } else {
+            "$normWallet:$normDigits"
+        }
+    }
+
+    fun formatCopForSpeech(amountCop: Long): String {
+        if (amountCop <= 0L) return ""
+        return amountCop.toString().replace(Regex("""\B(?=(\d{3})+(?!\d))"""), ".")
+    }
+
+    fun normalizeWalletDisplay(walletRaw: String): String {
+        return when {
+            walletRaw.contains("bancolombia", ignoreCase = true) -> "Bancolombia"
+            walletRaw.contains("daviplata", ignoreCase = true) -> "DaviPlata"
+            walletRaw.contains("nequi", ignoreCase = true) -> "Nequi"
+            else -> "Transferencia"
+        }
+    }
 }
 
 /**
@@ -184,8 +228,9 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var safetyCleanupRunnable: Runnable? = null
 
-    // Cache de deduplicación en memoria para evitar repeticiones en ráfaga (< 15s)
+    // Cache de deduplicación en memoria para evitar repeticiones entre listener local y FCM Soundbox (< 12s)
     private val recentAlerts = mutableMapOf<String, Long>()
+    private val announcedNotificationIds = LinkedHashSet<String>()
 
     private fun getHandler(): Handler {
         if (mainHandler == null) {
@@ -555,12 +600,16 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
 
         val alert = parseNotificationText(packageName, rawTitle, rawText)
 
-        // Ventana de deduplicación (15s): evitar que la misma alerta hable dos veces seguidas
-        val alertKey = "${alert.wallet}:${alert.amountClean ?: alert.payer ?: "gen"}"
+        // Ventana de deduplicación cruzada (12s): evita doble anuncio si llega también por FCM Soundbox
+        val alertKey = PaymentNotificationParser.canonicalDeduplicationKey(
+            alert.wallet,
+            alert.amountClean,
+            alert.payer
+        )
         val now = System.currentTimeMillis()
         val isDuplicate = synchronized(recentAlerts) {
             val last = recentAlerts[alertKey] ?: 0L
-            if (now - last < 15_000L) {
+            if (now - last < 12_000L) {
                 true
             } else {
                 recentAlerts[alertKey] = now
@@ -568,10 +617,97 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
             }
         }
         if (isDuplicate) {
-            Log.d(TAG, "Alerta sonora descartada por deduplicación en ráfaga (< 15s): $alertKey")
+            Log.d(TAG, "Alerta sonora descartada por deduplicación en ráfaga (< 12s): $alertKey")
             return
         }
 
+        triggerChimeAndSpeech(context, alert, chimeEnabled, voiceEnabled)
+    }
+
+    /**
+     * Canal "Soundbox en la Nube" (FCM High-Priority):
+     * Permite que Centinela anuncie en voz alta pagos recibidos por Respaldo Gmail o Atajos iOS
+     * incluso con pantalla bloqueada en Android 15 (ej. Samsung Galaxy S24 Ultra), sin repetir
+     * pagos que ya hayan sido cantados localmente por `SentinelNotificationListener`.
+     */
+    fun handleCloudPaymentAlert(
+        context: Context,
+        notificationId: String?,
+        walletRaw: String,
+        amountCop: Long,
+        senderName: String?,
+        timestampMs: Long
+    ): Boolean {
+        if (amountCop <= 0L) return false
+
+        val now = System.currentTimeMillis()
+        if (timestampMs > 0L && kotlin.math.abs(now - timestampMs) > 90_000L) {
+            Log.d(TAG, "Alerta FCM Soundbox expirada (>90s) omitida: id=$notificationId")
+            return false
+        }
+
+        val storage = SharedPreferencesCredentialsStorage(context)
+        val subStatus = storage.getSubscriptionStatus()
+        if (subStatus == "PAST_DUE" || subStatus == "SUSPENDED") {
+            Log.w(TAG, "Alerta FCM Soundbox omitida por estado comercial ($subStatus)")
+            return false
+        }
+
+        val chimeEnabled = storage.isChimeAlertsEnabled()
+        val voiceEnabled = storage.isVoiceAlertsEnabled()
+        if (!chimeEnabled && !voiceEnabled) return false
+
+        val cleanId = notificationId?.trim().orEmpty()
+        val alert = PaymentAlert(
+            wallet = PaymentNotificationParser.normalizeWalletDisplay(walletRaw),
+            amountClean = PaymentNotificationParser.formatCopForSpeech(amountCop),
+            payer = senderName?.trim()?.takeIf { it.isNotEmpty() }
+        )
+        val alertKey = PaymentNotificationParser.canonicalDeduplicationKey(
+            alert.wallet,
+            amountCop.toString(),
+            alert.payer
+        )
+
+        val isDuplicate = synchronized(recentAlerts) {
+            if (cleanId.isNotEmpty() && announcedNotificationIds.contains(cleanId)) {
+                true
+            } else {
+                val last = recentAlerts[alertKey] ?: 0L
+                if (now - last < 12_000L) {
+                    true
+                } else {
+                    recentAlerts[alertKey] = now
+                    if (cleanId.isNotEmpty()) {
+                        if (announcedNotificationIds.size >= 200) {
+                            val first = announcedNotificationIds.firstOrNull()
+                            if (first != null) announcedNotificationIds.remove(first)
+                        }
+                        announcedNotificationIds.add(cleanId)
+                    }
+                    false
+                }
+            }
+        }
+
+        if (isDuplicate) {
+            Log.i(TAG, "Alerta FCM Soundbox omitida (ya anunciada localmente o duplicada): $alertKey")
+            return false
+        }
+
+        appContext = context.applicationContext
+        initialize(context)
+        Log.i(TAG, "Anunciando pago vía FCM Cloud Soundbox: $alertKey")
+        triggerChimeAndSpeech(context, alert, chimeEnabled, voiceEnabled)
+        return true
+    }
+
+    private fun triggerChimeAndSpeech(
+        context: Context,
+        alert: PaymentAlert,
+        chimeEnabled: Boolean,
+        voiceEnabled: Boolean
+    ) {
         // Mantener el CPU despierto desde t=0ms hasta que termine tanto el timbre como el dictado TTS
         acquireAlertWakeLock(context)
         retryCount = 0

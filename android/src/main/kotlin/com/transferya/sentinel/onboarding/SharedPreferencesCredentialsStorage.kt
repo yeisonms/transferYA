@@ -89,5 +89,13 @@ class SharedPreferencesCredentialsStorage(context: Context) : IDeviceCredentials
     fun saveChimeAlertsEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("chime_alerts_enabled", enabled).apply()
     }
+
+    fun getFcmToken(): String? = prefs.getString("fcm_soundbox_token", null)
+    fun saveFcmToken(token: String) {
+        val clean = token.trim()
+        if (clean.isNotEmpty()) {
+            prefs.edit().putString("fcm_soundbox_token", clean).apply()
+        }
+    }
 }
 

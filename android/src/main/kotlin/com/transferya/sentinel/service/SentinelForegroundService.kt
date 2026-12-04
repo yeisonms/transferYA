@@ -55,6 +55,29 @@ class SentinelForegroundService : Service() {
         Log.i(TAG, "Iniciando SentinelForegroundService en primer plano")
         createNotificationChannel()
         val notification = buildForegroundNotification()
+        startForegroundSafely(notification)
+        val credentials = SharedPreferencesCredentialsStorage(applicationContext)
+        val initialStatus = credentials.getSubscriptionStatus()
+        if (initialStatus == "PAST_DUE" || initialStatus == "SUSPENDED") {
+            heartbeatCoordinator.intervalMs = HeartbeatCoordinator.SUSPENDED_HEARTBEAT_INTERVAL_MS
+        }
+        FcmTokenInitializer.refreshIfConfigured(applicationContext)
+        startWatchdog()
+    }
+
+    private fun startForegroundSafely(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "Fallback de specialUse a dataSync en Android 14+: ${e.message}")
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -64,12 +87,16 @@ class SentinelForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
-        val credentials = SharedPreferencesCredentialsStorage(applicationContext)
-        val initialStatus = credentials.getSubscriptionStatus()
-        if (initialStatus == "PAST_DUE" || initialStatus == "SUSPENDED") {
-            heartbeatCoordinator.intervalMs = HeartbeatCoordinator.SUSPENDED_HEARTBEAT_INTERVAL_MS
+    }
+
+    // Requerido en Android 15 (SDK 35+) para evitar RemoteServiceException si el SO agota cuota de un FGS dataSync
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "Android 15 FGS onTimeout recibido (startId=$startId, fgsType=$fgsType). Deteniendo contenedor FGS de forma segura.")
+        try {
+            stopSelf(startId)
+        } catch (e: Exception) {
+            Log.w(TAG, "Error en stopSelf tras onTimeout: ${e.message}")
         }
-        startWatchdog()
     }
 
     private var watchdogRunning = true
@@ -119,6 +146,7 @@ class SentinelForegroundService : Service() {
                     httpClient = NativeSentinelHttpClient(),
                     heartbeatUrl = "$serverUrl/api/v1/devices/heartbeat",
                     deviceId = deviceId,
+                    fcmTokenProvider = { credentials.getFcmToken() },
                     onResponseReceived = { resp ->
                         resp.subscriptionStatus?.let { status ->
                             val prevStatus = credentials.getSubscriptionStatus()

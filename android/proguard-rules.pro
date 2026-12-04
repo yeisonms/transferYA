@@ -29,10 +29,12 @@
     <methods>;
 }
 
-# 5b. Escáner QR Nativo (ZXing Embedded)
+# 5b. Escáner QR Nativo (ZXing Embedded) y Firebase Cloud Soundbox (FCM)
 -keep class com.journeyapps.barcodescanner.** { *; }
 -keep class com.google.zxing.** { *; }
 -dontwarn com.google.zxing.**
+-keep class com.transferya.sentinel.service.SentinelFirebaseMessagingService { *; }
+-dontwarn com.google.firebase.**
 
 # 6. Eliminación de Logs en Compilaciones Release
 # Remueve llamadas a Log.v, Log.d y Log.i en el binario final

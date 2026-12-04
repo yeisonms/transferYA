@@ -7629,7 +7629,7 @@
     const announcedTxIds = new Set();
     let lastPageHiddenAt = 0;
 
-    function announceNewPaymentTx(tx) {
+    function announceNewPaymentTx(tx, options = {}) {
       if (!tx || !tx.id) return;
       if (announcedTxIds.has(tx.id)) return;
       announcedTxIds.add(tx.id);
@@ -7637,11 +7637,12 @@
         const oldestKey = announcedTxIds.values().next().value;
         if (oldestKey) announcedTxIds.delete(oldestKey);
       }
+      const skipSystemNotif = Boolean(options && options.skipSystemNotification);
 
       if (isDaviplataBreB(tx)) {
         flashPosYellowScreen(tx);
         showToast(`[${getDeviceLabel(tx.device_id)}] ⚠️ DaviPlata Bre-B (Monto Oculto en push)`);
-        triggerLocalSystemNotification(tx);
+        if (!skipSystemNotif) triggerLocalSystemNotification(tx);
         return;
       }
 
@@ -7652,12 +7653,13 @@
           playChime();
         }
         showToast(`[${getDeviceLabel(tx.device_id)}] $ ${Number(tx.amount).toLocaleString("es-CO")} COP (${tx.sender_name || detectWallet(tx)})`);
-        triggerLocalSystemNotification(tx);
+        if (!skipSystemNotif) triggerLocalSystemNotification(tx);
       }
     }
 
     async function syncLatestTransactions(options = {}) {
       const silentCatchUp = Boolean(options && options.silentCatchUp);
+      const livePushWakeup = Boolean(options && options.livePushWakeup);
       if (!supabaseClient || !currentMerchant || !merchantDevices.length) return;
       const deviceIds = merchantDevices.map((d) => d.id);
       const { data: latestRows, error } = await supabaseClient
@@ -7675,11 +7677,12 @@
       let changed = false;
 
       // Solo disparar sonido/voz/notificación local desde el polling si la pantalla ha estado abierta en primer plano
-      // (evita que al desbloquear o entrar a la app vuelva a cantar pagos viejos o lance un push tardío)
+      // o si acaba de despertar por un Web Push en vivo (< 45s)
       const isActivelyWatchingScreen =
         !silentCatchUp &&
         document.visibilityState === "visible" &&
         nowMs - lastPageHiddenAt >= 4000;
+      const canAnnounceFromLivePush = !silentCatchUp && livePushWakeup;
 
       for (const tx of [...latestRows].reverse()) {
         const idx = allTransactions.findIndex((t) => t.id === tx.id);
@@ -7699,7 +7702,10 @@
         if (!wasCountableBefore && isAlertableNow && !announcedTxIds.has(tx.id)) {
           latestAddedId = tx.id;
           const txAgeMs = Math.abs(nowMs - getTxTimestamp(tx));
-          if (isActivelyWatchingScreen && txAgeMs <= 25 * 1000) {
+          if (
+            (isActivelyWatchingScreen && txAgeMs <= 25 * 1000) ||
+            (canAnnounceFromLivePush && txAgeMs <= 45 * 1000)
+          ) {
             newlyArrivedLive.push(tx);
           } else {
             // Sincronización silenciosa al abrir la app: registrar como visto para no volver a cantarlo
@@ -7717,7 +7723,7 @@
         for (let i = 0; i < newlyArrivedLive.length - 1; i++) {
           if (newlyArrivedLive[i]?.id) announcedTxIds.add(newlyArrivedLive[i].id);
         }
-        announceNewPaymentTx(latestNew);
+        announceNewPaymentTx(latestNew, { skipSystemNotification: livePushWakeup });
         recomputeAllViews(latestNew.id);
       } else if (changed) {
         recomputeAllViews(latestAddedId);
@@ -7745,7 +7751,25 @@
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.addEventListener("message", (event) => {
         if (event.data && event.data.type === "TRANSFERYA_PUSH_RECEIVED") {
-          syncLatestTransactions({ silentCatchUp: true });
+          const pushEnvelope = event.data.data || {};
+          const pushMeta = pushEnvelope.data || {};
+          const notifId = pushMeta.notificationId;
+          const pushTs = Number(pushEnvelope.timestamp) || Date.now();
+          const isFreshPush = Math.abs(Date.now() - pushTs) <= 60 * 1000;
+
+          // Disparo inmediato (0ms de red) antes de que Chrome vuelva a suspender la pestaña en segundo plano
+          if (notifId && Number(pushMeta.amount) > 0 && isFreshPush && !announcedTxIds.has(notifId)) {
+            announcedTxIds.add(notifId);
+            playChime();
+            speakPaymentAnnouncement({
+              id: notifId,
+              amount: Number(pushMeta.amount),
+              wallet: pushMeta.wallet,
+              sender_name: pushMeta.senderName || ""
+            });
+          }
+
+          syncLatestTransactions({ livePushWakeup: true });
         }
       });
     }

@@ -15,6 +15,7 @@ class HeartbeatEmitter(
     private val heartbeatUrl: String,
     private val deviceId: String,
     private val nowProvider: () -> Long = System::currentTimeMillis,
+    private val fcmTokenProvider: () -> String? = { null },
     private val onResponseReceived: ((HeartbeatResponse) -> Unit)? = null
 ) : IHeartbeatEmitter {
 
@@ -58,7 +59,14 @@ class HeartbeatEmitter(
             val networkType = deviceStatusProvider.getNetworkType()
             val appVersion = deviceStatusProvider.getAppVersion()
 
-            val bodyJson = """{"device_id":"${escapeJson(deviceId)}","battery_level":$batteryLevel,"is_charging":$isCharging,"network_type":"${escapeJson(networkType)}","app_version":"${escapeJson(appVersion)}","sent_at":$timestamp}"""
+            val fcmToken = fcmTokenProvider()?.trim().orEmpty()
+            val fcmField = if (fcmToken.length >= 20) {
+                ""","fcm_token":"${escapeJson(fcmToken)}""""
+            } else {
+                ""
+            }
+
+            val bodyJson = """{"device_id":"${escapeJson(deviceId)}","battery_level":$batteryLevel,"is_charging":$isCharging,"network_type":"${escapeJson(networkType)}","app_version":"${escapeJson(appVersion)}","sent_at":$timestamp$fcmField}"""
 
             val path = extractPath(heartbeatUrl)
             val signedHeaders = signer.buildSignedHeaders(

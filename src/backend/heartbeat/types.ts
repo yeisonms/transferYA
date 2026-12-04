@@ -12,6 +12,7 @@ export interface HeartbeatPayload {
   network_type: 'WIFI' | 'CELLULAR';
   app_version: string;
   sent_at: number; // Unix epoch ms
+  fcm_token?: string;
 }
 
 export interface DeviceHealthRecord {

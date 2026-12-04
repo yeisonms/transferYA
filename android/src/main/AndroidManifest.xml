@@ -9,10 +9,12 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
 
-    <!-- Permisos de Resiliencia y Mitigación de Batería OEM (ADR-0003) -->
+    <!-- Permisos de Resiliencia y Mitigación de Batería OEM (ADR-0003 / Android 15) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -64,12 +66,25 @@
             </intent-filter>
         </service>
 
-        <!-- Servicio Foreground para Keep-Alive y Heartbeats -->
+        <!-- Servicio Foreground para Keep-Alive y Heartbeats (compatible Android 15 specialUse sin límite de 6h) -->
         <service
             android:name=".service.SentinelForegroundService"
             android:exported="false"
             android:stopWithTask="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse|dataSync">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="point_of_sale_payment_voice_verification" />
+        </service>
+
+        <!-- Receptor FCM de Alta Prioridad ("Soundbox en la Nube" para Gmail / iOS / Android 15 bloqueado) -->
+        <service
+            android:name=".service.SentinelFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- Receptor de Inicio Automático tras Encendido / Reinicio del Dispositivo -->
         <receiver

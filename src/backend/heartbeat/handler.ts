@@ -11,6 +11,8 @@ import type {
   SubscriptionStatus,
 } from '../../domain/routing/types.js';
 import type { IDeviceRepository, INonceCache, HttpRequest, HttpResponse } from '../webhook/types.js';
+import type { IPushSubscriptionRepository } from '../push/types.js';
+import { FCM_ENDPOINT_PREFIX } from '../push/fcm-client.js';
 import type {
   HeartbeatBillingConfig,
   HeartbeatPayload,
@@ -26,6 +28,7 @@ export interface HeartbeatHandlerDependencies {
   deviceRepository: IDeviceRepository;
   deviceHealthRepository: IDeviceHealthRepository;
   merchantRoutingRepository?: IMerchantRoutingRepository;
+  pushSubscriptionRepository?: IPushSubscriptionRepository;
   nonceCache: INonceCache;
   nowProvider?: () => number;
   billingConfig?: HeartbeatBillingConfig;
@@ -145,6 +148,32 @@ export class DeviceHeartbeatHandler {
           ? new Date(subscriptionEndsAtMs).toISOString()
           : null;
         remainingDays = getRemainingSubscriptionDays(subscriptionEndsAtMs, now);
+      }
+    }
+
+    // 6.5. Sincronizar token FCM nativo de Android Centinela (Soundbox en la nube) de forma no bloqueante
+    const rawFcmToken =
+      typeof payload.fcm_token === 'string' ? payload.fcm_token.trim() : '';
+    if (
+      rawFcmToken.length >= 20 &&
+      matchedMerchant?.id &&
+      this.dependencies.pushSubscriptionRepository
+    ) {
+      try {
+        await this.dependencies.pushSubscriptionRepository.saveSubscription({
+          merchantId: matchedMerchant.id,
+          endpoint: `${FCM_ENDPOINT_PREFIX}${rawFcmToken}`,
+          keys: {
+            p256dh: 'fcm_native',
+            auth: deviceId,
+          },
+          userAgent: `TransferYA-Sentinel-Android/${payload.app_version || 'unknown'}`,
+        });
+      } catch (fcmSaveErr) {
+        console.warn(
+          '[Heartbeat] Advertencia guardando token FCM de Centinela:',
+          fcmSaveErr,
+        );
       }
     }
 

@@ -1,4 +1,5 @@
 import * as rawWebpush from 'web-push';
+import { FCM_ENDPOINT_PREFIX, FcmSoundboxClient } from './fcm-client.js';
 import type {
   IPushSubscriptionRepository,
   PushNotificationPayload,
@@ -21,6 +22,7 @@ export interface WebPushServiceConfig {
   publicKey?: string;
   privateKey?: string;
   subject?: string;
+  fcmClient?: FcmSoundboxClient;
 }
 
 export class WebPushService {
@@ -28,12 +30,14 @@ export class WebPushService {
   private privateKey: string;
   private subject: string;
   private repository: IPushSubscriptionRepository;
+  private fcmClient: FcmSoundboxClient;
 
   constructor(repository: IPushSubscriptionRepository, config?: WebPushServiceConfig) {
     this.repository = repository;
     this.publicKey = config?.publicKey || DEFAULT_VAPID_PUBLIC_KEY;
     this.privateKey = config?.privateKey || DEFAULT_VAPID_PRIVATE_KEY;
     this.subject = config?.subject || DEFAULT_VAPID_SUBJECT;
+    this.fcmClient = config?.fcmClient ?? new FcmSoundboxClient();
 
     try {
       webpush.setVapidDetails(this.subject, this.publicKey, this.privateKey);
@@ -50,6 +54,24 @@ export class WebPushService {
     subscription: WebPushSubscription,
     payload: PushNotificationPayload,
   ): Promise<{ success: boolean; statusCode?: number; error?: string }> {
+    // Canal Nativo Android Soundbox (FCM HTTP v1): despierta Centinela en segundo plano / pantalla bloqueada
+    if (subscription.endpoint.startsWith(FCM_ENDPOINT_PREFIX)) {
+      const fcmToken = subscription.endpoint.slice(FCM_ENDPOINT_PREFIX.length);
+      const fcmRes = await this.fcmClient.sendPaymentVoiceWakeup(fcmToken, payload);
+      if (!fcmRes.success && fcmRes.unregistered) {
+        try {
+          await this.repository.deleteSubscription(subscription.endpoint);
+        } catch (delErr) {
+          console.error('Error eliminando token FCM caducado:', delErr);
+        }
+      }
+      return {
+        success: fcmRes.success,
+        statusCode: fcmRes.statusCode,
+        error: fcmRes.error,
+      };
+    }
+
     const pushSubscription = {
       endpoint: subscription.endpoint,
       keys: {
