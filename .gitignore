@@ -29,6 +29,8 @@ coverage/
 *.jks
 *-credentials.txt
 *keystore-base64.txt
+android/google-services.json
+*-firebase-adminsdk-*.json
 .scratch/
 
 # Supabase CLI temp files
