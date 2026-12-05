@@ -320,13 +320,23 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
 
     private fun shouldPreferGoogleEngine(ctx: Context): Boolean {
         if (engineFallbackAttempted) return false
+        val isSamsungDevice = Build.MANUFACTURER.equals("samsung", ignoreCase = true) ||
+            Build.BRAND.equals("samsung", ignoreCase = true)
+        if (!isSamsungDevice) return false
+
+        // En Samsung de fábrica (sin tocar Ajustes -> Texto a voz), tts_default_synth viene null/vacío
+        // pero el firmware usa com.samsung.SMT por defecto, el cual suele silenciarse con pantalla bloqueada.
         val defaultEngine = try {
             android.provider.Settings.Secure.getString(ctx.contentResolver, "tts_default_synth")
         } catch (_: Exception) {
             null
         }.orEmpty()
-        return defaultEngine.contains("samsung", ignoreCase = true) &&
-            isPackageInstalled(ctx, GOOGLE_TTS_PACKAGE)
+        val usesSamsungOrFactoryDefault =
+            defaultEngine.isBlank() ||
+                defaultEngine.contains("samsung", ignoreCase = true) ||
+                defaultEngine.equals(GOOGLE_TTS_PACKAGE, ignoreCase = true)
+
+        return usesSamsungOrFactoryDefault && isPackageInstalled(ctx, GOOGLE_TTS_PACKAGE)
     }
 
     private fun createTtsEngine(ctx: Context): TextToSpeech {
@@ -813,6 +823,10 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
         appContext = context.applicationContext
         initialize(context)
         Log.i(TAG, "Anunciando pago vía FCM Cloud Soundbox: $alertKey")
+        try {
+            onAlertFinished?.invoke()
+        } catch (_: Exception) {
+        }
         onAlertFinished = onFinished
         triggerChimeAndSpeech(context, alert, chimeEnabled, voiceEnabled)
         return true
