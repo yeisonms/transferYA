@@ -16,6 +16,8 @@ import com.transferya.sentinel.audio.PaymentNotificationParser
 import com.transferya.sentinel.audio.VoiceAlertManager
 import com.transferya.sentinel.onboarding.SharedPreferencesCredentialsStorage
 import com.transferya.sentinel.ui.MainActivity
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Inicializador defensivo de FCM:
@@ -82,7 +84,7 @@ class SentinelFirebaseMessagingService : FirebaseMessagingService() {
         if (data.isEmpty()) return
 
         val type = data["type"] ?: ""
-        if (type != "PAYMENT_VERIFIED") return
+        if (type != "PAYMENT_VERIFIED" && type != "TEST_SOUND_ALERT") return
 
         val notificationId = data["notificationId"]
         val wallet = data["wallet"] ?: "Transferencia"
@@ -92,17 +94,26 @@ class SentinelFirebaseMessagingService : FirebaseMessagingService() {
         val title = data["title"] ?: "⚡ ¡Pago Verificado! · TransferYA"
         val body = data["body"] ?: buildFallbackBody(wallet, amountCop, senderName)
 
+        // Android 15 / One UI 7 congela el proceso apenas retorna onMessageReceived:
+        // mantenemos vivo este hilo trabajador (máx. 8s) hasta que termine el timbre + voz.
+        val speechDone = CountDownLatch(1)
         val announced = VoiceAlertManager.handleCloudPaymentAlert(
             context = applicationContext,
             notificationId = notificationId,
             walletRaw = wallet,
             amountCop = amountCop,
             senderName = senderName,
-            timestampMs = timestampMs
+            timestampMs = timestampMs,
+            onFinished = { speechDone.countDown() }
         )
 
         if (announced) {
             showVisualPaymentNotification(title, body, notificationId)
+            try {
+                speechDone.await(8, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
         }
     }
 

@@ -20,6 +20,15 @@ const MOCK_SERVICE_ACCOUNT = JSON.stringify({
 
 describe('FCM Cloud Soundbox & Heartbeat Token Sync', () => {
   it('parsea credenciales Firebase tanto en JSON directo como en Base64', () => {
+    const quoted = `"${MOCK_SERVICE_ACCOUNT.replace(/"/g, '"')}"`;
+    expect(parseFirebaseServiceAccount(quoted.slice(1, -1))?.project_id).toBe('transferya-prod');
+
+    // Vercel a veces expande "\n" a saltos reales dentro de private_key
+    const withRealNewlines = MOCK_SERVICE_ACCOUNT.replace(/\\n/g, '\n');
+    expect(parseFirebaseServiceAccount(withRealNewlines)?.client_email).toBe(
+      'firebase-adminsdk@transferya-prod.iam.gserviceaccount.com',
+    );
+    expect(parseFirebaseServiceAccount(`'${MOCK_SERVICE_ACCOUNT}'`)?.project_id).toBe('transferya-prod');
     const parsedDirect = parseFirebaseServiceAccount(MOCK_SERVICE_ACCOUNT);
     expect(parsedDirect?.project_id).toBe('transferya-prod');
 
@@ -146,6 +155,38 @@ describe('FCM Cloud Soundbox & Heartbeat Token Sync', () => {
     expect(summary.total).toBe(1);
     expect(summary.failed).toBe(1);
     expect(deleteSubscription).toHaveBeenCalledWith('fcm://stale_token_s24_ultra');
+  });
+
+  it('envía solo al token FCM más reciente cuando un mismo Android reinstaló la app', async () => {
+    const repo = {
+      saveSubscription: vi.fn(),
+      deleteSubscription: vi.fn(),
+      getSubscriptionsByMerchantId: vi.fn().mockResolvedValue([
+        {
+          merchantId: 'm1',
+          endpoint: 'fcm://token_viejo_s24',
+          keys: { p256dh: 'fcm_native', auth: 'dev_s24' },
+          createdAt: 1000,
+        },
+        {
+          merchantId: 'm1',
+          endpoint: 'fcm://token_nuevo_s24',
+          keys: { p256dh: 'fcm_native', auth: 'dev_s24' },
+          createdAt: 2000,
+        },
+      ]),
+    };
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 3600 }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ name: 'msg' }) });
+    const fcmClient = new FcmSoundboxClient({ serviceAccountJson: MOCK_SERVICE_ACCOUNT, fetchImpl: mockFetch as any });
+    const service = new WebPushService(repo, { fcmClient });
+    const summary = await service.broadcastToMerchant('m1', { title: 'T', body: 'B', data: { type: 'TEST_SOUND_ALERT' } });
+    expect(summary.total).toBe(1);
+    const sent = JSON.parse(mockFetch.mock.calls[1][1].body).message;
+    expect(sent.token).toBe('token_nuevo_s24');
+    expect(sent.data.type).toBe('TEST_SOUND_ALERT');
   });
 
   it('omite enviar eco FCM al mismo Android sourceDeviceId que capturó el pago local pero sí notifica a otras cajas', async () => {

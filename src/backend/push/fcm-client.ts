@@ -35,15 +35,42 @@ function base64UrlEncode(input: string | Buffer): string {
 export function parseFirebaseServiceAccount(
   raw?: string,
 ): FirebaseServiceAccount | null {
-  const trimmed = (raw || '').trim();
+  let trimmed = (raw || '').trim();
   if (!trimmed) return null;
+
+  // Quitar comillas envolventes accidentales al pegar en paneles de variables de entorno
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+
+  const tryParseJson = (candidate: string): Partial<FirebaseServiceAccount> | null => {
+    try {
+      return JSON.parse(candidate) as Partial<FirebaseServiceAccount>;
+    } catch {
+      // Si Vercel expandió saltos de línea reales dentro de "private_key", repararlos
+      try {
+        const sanitized = candidate.replace(
+          /"private_key"\s*:\s*"([\s\S]*?)"/,
+          (_match, keyBody: string) =>
+            `"private_key":"${keyBody.replace(/\r?\n/g, '\\n')}"`,
+        );
+        return JSON.parse(sanitized) as Partial<FirebaseServiceAccount>;
+      } catch {
+        return null;
+      }
+    }
+  };
 
   try {
     const jsonText = trimmed.startsWith('{')
       ? trimmed
-      : Buffer.from(trimmed, 'base64').toString('utf-8');
-    const parsed = JSON.parse(jsonText) as Partial<FirebaseServiceAccount>;
+      : Buffer.from(trimmed.replace(/\s+/g, ''), 'base64').toString('utf-8');
+    const parsed = tryParseJson(jsonText);
     if (
+      !parsed ||
       !parsed.project_id ||
       !parsed.client_email ||
       !parsed.private_key
@@ -179,8 +206,13 @@ export class FcmSoundboxClient {
       const meta = (payload.data || {}) as Record<string, unknown>;
       const timestamp = String(payload.timestamp || this.nowProvider());
 
+      const messageType =
+        typeof meta.type === 'string' && meta.type.trim()
+          ? meta.type.trim()
+          : 'PAYMENT_VERIFIED';
+
       const dataStrings: Record<string, string> = {
-        type: 'PAYMENT_VERIFIED',
+        type: messageType,
         title: String(payload.title || '⚡ ¡Pago Verificado!'),
         body: String(payload.body || ''),
         notificationId: String(meta.notificationId || ''),

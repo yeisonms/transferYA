@@ -355,6 +355,7 @@ export async function handleIosShortcutWebhook(
         JSON.stringify({
           success: true,
           status: 'IGNORED_NON_PAYMENT',
+          speechText: '',
           message:
             parseResult.reason ||
             'El mensaje recibido no corresponde a una transferencia entrante monetaria',
@@ -435,6 +436,18 @@ export async function handleIosShortcutWebhook(
     });
 
     const pipelineResult = await pipeline.processCapturedNotification(notificationId);
+    const walletSpoken =
+      payment.wallet === 'BANCOLOMBIA'
+        ? 'Bancolombia'
+        : payment.wallet === 'DAVIPLATA'
+          ? 'DaviPlata'
+          : 'Nequi';
+    const amountFormatted = Math.round(Number(payment.amount) || 0).toLocaleString('es-CO');
+    const senderSpoken = payment.senderName ? ` de ${payment.senderName}` : '';
+    const speechText =
+      pipelineResult.status === 'PROCESSED'
+        ? `¡Pago confirmado! Recibiste ${amountFormatted} pesos${senderSpoken} por ${walletSpoken}.`
+        : '';
 
     res.statusCode = 200;
     res.end(
@@ -442,6 +455,7 @@ export async function handleIosShortcutWebhook(
         success: true,
         status: pipelineResult.status,
         notificationId,
+        speechText,
         payment: {
           amount: payment.amount,
           senderName: payment.senderName,

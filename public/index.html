@@ -4759,6 +4759,15 @@
             </div>
           </div>
 
+          <div class="p-2.5 rounded-xl bg-ty-surface border border-ty-border text-[11px] text-ty-muted leading-snug space-y-1">
+            <div class="font-bold text-white">🔊 ¿Quieres que tu iPhone cante el pago con pantalla bloqueada?</div>
+            <p>
+              Apple bloquea la voz de páginas web en segundo plano, pero <strong>Atajos nativos sí hablan bloqueados</strong>:
+              <strong>1)</strong> Para SMS: debajo del paso 4 agrega <strong>"Obtener valor del diccionario"</strong> (clave <code class="text-orange-400 font-bold">speechText</code>) y luego <strong>"Leer texto"</strong>.
+              <strong>2)</strong> Para Correo/Bre-B: crea otra automatización en <em>Atajos &rarr; Correo electrónico</em> (Asunto contiene <code class="text-orange-400 font-bold">recibiste</code> o Remitente <code class="text-orange-400 font-bold">bancolombia</code> / <code class="text-orange-400 font-bold">nequi</code>, <em>Ejecutar inmediatamente</em>) con la acción <strong>"Leer texto"</strong>.
+            </p>
+          </div>
+
           <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-200 leading-snug space-y-1">
             <div class="flex items-center justify-between gap-2">
               <strong>✅ Prueba real (no uses el botón Play ▶, envía un SMS real desde otro celular):</strong>
@@ -7768,6 +7777,7 @@
           // syncLatestTransactions / Realtime ejecute flashPosGreenScreen(tx) completo (con destello verde POS).
           if (
             document.visibilityState !== "visible" &&
+            pushMeta.type !== "TEST_SOUND_ALERT" &&
             notifId &&
             Number(pushMeta.amount) > 0 &&
             isFreshPush &&

@@ -38,18 +38,27 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
     const repository = getSupabaseRepository();
     const pushService = new WebPushService(repository);
+    const testId = `ty-lockscreen-test-${Date.now()}`;
 
     const result = await pushService.broadcastToMerchant(merchantId, {
       title: '⚡ ¡Alerta en Pantalla Bloqueada Exitosa! · TransferYA',
       body: 'Tus alertas de pago en segundo plano están activas y listas para avisarte cada cobro.',
-      tag: `ty-lockscreen-test-${Date.now()}`,
+      tag: testId,
       url: '/',
+      data: {
+        type: 'TEST_SOUND_ALERT',
+        notificationId: testId,
+        amount: 50000,
+        wallet: 'NEQUI',
+        senderName: 'Prueba TransferYA',
+      },
     });
 
     res.statusCode = 200;
     res.end(
       JSON.stringify({
         success: true,
+        fcmConfigured: pushService.isFcmConfigured(),
         message: 'Prueba despachada a suscripciones activas',
         result,
       }),

@@ -296,6 +296,74 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
     // Deduplicador cruzado (25s) para evitar doble voz entre Listener Local y FCM Soundbox
     private val alertDeduplicator = CrossChannelAlertDeduplicator()
 
+    // Motor Google TTS preferido solo cuando el motor por defecto es Samsung TTS (One UI suele fallar en segundo plano)
+    private const val GOOGLE_TTS_PACKAGE = "com.google.android.tts"
+
+    @Volatile
+    private var usingGoogleEngine = false
+
+    @Volatile
+    private var engineFallbackAttempted = false
+
+    // Callback para que el receptor FCM espere a que termine la voz antes de que Android 15 congele el proceso
+    @Volatile
+    private var onAlertFinished: (() -> Unit)? = null
+
+    private fun isPackageInstalled(ctx: Context, pkg: String): Boolean {
+        return try {
+            ctx.packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun shouldPreferGoogleEngine(ctx: Context): Boolean {
+        if (engineFallbackAttempted) return false
+        val defaultEngine = try {
+            android.provider.Settings.Secure.getString(ctx.contentResolver, "tts_default_synth")
+        } catch (_: Exception) {
+            null
+        }.orEmpty()
+        return defaultEngine.contains("samsung", ignoreCase = true) &&
+            isPackageInstalled(ctx, GOOGLE_TTS_PACKAGE)
+    }
+
+    private fun createTtsEngine(ctx: Context): TextToSpeech {
+        return if (shouldPreferGoogleEngine(ctx)) {
+            usingGoogleEngine = true
+            Log.i(TAG, "Motor por defecto Samsung detectado: usando Google TTS para voz en segundo plano")
+            TextToSpeech(ctx, this, GOOGLE_TTS_PACKAGE)
+        } else {
+            usingGoogleEngine = false
+            TextToSpeech(ctx, this)
+        }
+    }
+
+    private fun fallbackToDefaultEngine(): Boolean {
+        val ctx = appContext ?: return false
+        if (!usingGoogleEngine || engineFallbackAttempted) return false
+        engineFallbackAttempted = true
+        Log.w(TAG, "Google TTS no disponible; volviendo al motor de voz por defecto del sistema")
+        isTtsReady = false
+        isInitializing = true
+        getHandler().post {
+            try {
+                tts?.shutdown()
+            } catch (_: Exception) {
+            }
+            tts = null
+            try {
+                tts = createTtsEngine(ctx)
+            } catch (e: Exception) {
+                isInitializing = false
+                Log.e(TAG, "Error reinstanciando motor TTS por defecto", e)
+                releaseAudioResources()
+            }
+        }
+        return true
+    }
+
     private fun getHandler(): Handler {
         if (mainHandler == null) {
             synchronized(this) {
@@ -320,7 +388,7 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
             isInitializing = true
             getHandler().post {
                 try {
-                    tts = TextToSpeech(appCtx, this)
+                    tts = createTtsEngine(appCtx)
                 } catch (e: Exception) {
                     isInitializing = false
                     Log.e(TAG, "Error instanciando TextToSpeech nativo", e)
@@ -344,7 +412,7 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
             tts = null
             try {
                 Log.i(TAG, "Reinicializando motor TextToSpeech para recuperar conexión en segundo plano")
-                tts = TextToSpeech(ctx, this)
+                tts = createTtsEngine(ctx)
             } catch (e: Exception) {
                 isInitializing = false
                 Log.e(TAG, "Error reinstanciando TextToSpeech nativo", e)
@@ -471,6 +539,13 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
                 Log.w(TAG, "Advertencia liberando WakeLock de voz: ${e.message}")
             }
         }
+
+        val finishedCallback = onAlertFinished
+        onAlertFinished = null
+        try {
+            finishedCallback?.invoke()
+        } catch (_: Exception) {
+        }
     }
 
     override fun onInit(status: Int) {
@@ -481,7 +556,12 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
                 val colombianSpanish = Locale.forLanguageTag("es-CO")
                 val langResult = currentTts.setLanguage(colombianSpanish)
                 if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    currentTts.setLanguage(Locale.forLanguageTag("es-ES"))
+                    val esResult = currentTts.setLanguage(Locale.forLanguageTag("es-ES"))
+                    if ((esResult == TextToSpeech.LANG_MISSING_DATA || esResult == TextToSpeech.LANG_NOT_SUPPORTED) &&
+                        fallbackToDefaultEngine()
+                    ) {
+                        return
+                    }
                 }
                 currentTts.setPitch(1.0f)
                 currentTts.setSpeechRate(1.05f)
@@ -527,7 +607,9 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
         } else {
             isTtsReady = false
             Log.w(TAG, "Fallo al inicializar TextToSpeech (status=$status)")
-            releaseAudioResources()
+            if (!fallbackToDefaultEngine()) {
+                releaseAudioResources()
+            }
         }
     }
 
@@ -689,7 +771,8 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
         walletRaw: String,
         amountCop: Long,
         senderName: String?,
-        timestampMs: Long
+        timestampMs: Long,
+        onFinished: (() -> Unit)? = null
     ): Boolean {
         if (amountCop <= 0L) return false
 
@@ -730,6 +813,7 @@ object VoiceAlertManager : TextToSpeech.OnInitListener {
         appContext = context.applicationContext
         initialize(context)
         Log.i(TAG, "Anunciando pago vía FCM Cloud Soundbox: $alertKey")
+        onAlertFinished = onFinished
         triggerChimeAndSpeech(context, alert, chimeEnabled, voiceEnabled)
         return true
     }

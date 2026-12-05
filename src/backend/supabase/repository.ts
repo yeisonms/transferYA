@@ -1871,6 +1871,29 @@ export class SupabaseRepository
       console.error('Error guardando web_push_subscription:', res.status, err);
       throw new Error(`Error guardando suscripción Web Push (${res.status}): ${err}`);
     }
+
+    // Si es un token FCM nativo de Android, limpiar tokens FCM anteriores del mismo deviceId tras reinstalaciones
+    if (
+      subscription.keys.p256dh === 'fcm_native' &&
+      subscription.endpoint.startsWith('fcm://') &&
+      subscription.keys.auth
+    ) {
+      try {
+        await fetch(
+          `${this.baseUrl}/rest/v1/web_push_subscriptions?merchant_id=eq.${encodeURIComponent(
+            subscription.merchantId,
+          )}&p256dh=eq.fcm_native&auth=eq.${encodeURIComponent(
+            subscription.keys.auth,
+          )}&endpoint=neq.${encodeURIComponent(subscription.endpoint)}`,
+          {
+            method: 'DELETE',
+            headers: this.headers,
+          },
+        );
+      } catch {
+        // Limpieza oportunista no bloqueante
+      }
+    }
   }
 
   async deleteSubscription(endpoint: string): Promise<void> {

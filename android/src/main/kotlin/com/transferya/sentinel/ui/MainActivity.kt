@@ -31,6 +31,7 @@ import com.transferya.sentinel.dispatcher.DispatchResult
 import com.transferya.sentinel.dispatcher.NativeSentinelHttpClient
 import com.transferya.sentinel.dispatcher.NotificationDispatcher
 import com.transferya.sentinel.onboarding.*
+import com.transferya.sentinel.service.FcmTokenInitializer
 import com.transferya.sentinel.service.SentinelForegroundService
 import com.transferya.sentinel.service.SentinelNotificationListener
 import com.transferya.sentinel.storage.AndroidSqliteNotificationDao
@@ -215,6 +216,7 @@ class MainActivity : AppCompatActivity() {
             SentinelNotificationListener.scanActiveNotifications()
         }
         if (enrollmentManager.getSentinelState() == SentinelState.ACTIVE_SENTINEL) {
+            FcmTokenInitializer.refreshIfConfigured(this)
             val lastPing = credentialsStorage.getLastHeartbeatAt()
             if (lastPing <= 0L || (System.currentTimeMillis() - lastPing) >= 60_000L) {
                 SentinelForegroundService.triggerImmediateHeartbeat(this)
@@ -1012,10 +1014,52 @@ class MainActivity : AppCompatActivity() {
             }
             setOnClickListener {
                 VoiceAlertManager.playTestAlert(this@MainActivity)
-                Toast.makeText(this@MainActivity, "Reproduciendo prueba de sonido...", Toast.LENGTH_SHORT).show()
+                val fcmReady = !credentialsStorage.getFcmToken().isNullOrBlank()
+                Toast.makeText(
+                    this@MainActivity,
+                    "Reproduciendo prueba de sonido... • Soundbox Nube: " + if (fcmReady) "✅ Activo" else "⚠️ Pendiente",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
         audioCard.addView(testAudioButton)
+
+        // Botón: Batería sin restricciones (Samsung One UI / Android 14-15)
+        val batteryUnrestrictedButton = Button(this).apply {
+            text = "🔋 Batería sin restricciones (voz con pantalla apagada)"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#F59E0B"))
+            background = createRoundedDrawable(
+                bgColor = Color.parseColor("#281F0E"),
+                cornerRadiusDp = 10f,
+                strokeColor = Color.parseColor("#F59E0B"),
+                strokeWidthDp = 1f
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dpToPx(42f)
+            ).apply {
+                topMargin = dpToPx(8f)
+            }
+            setOnClickListener {
+                try {
+                    val intent = Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", packageName, null)
+                    )
+                    startActivity(intent)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Toca Batería → Sin restricciones",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "Abre Ajustes → Aplicaciones → TransferYA Centinela → Batería", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        audioCard.addView(batteryUnrestrictedButton)
 
         operationalContainer.addView(audioCard)
 

@@ -50,6 +50,10 @@ export class WebPushService {
     return this.publicKey;
   }
 
+  isFcmConfigured(): boolean {
+    return this.fcmClient.isConfigured();
+  }
+
   async sendToSubscription(
     subscription: WebPushSubscription,
     payload: PushNotificationPayload,
@@ -140,7 +144,7 @@ export class WebPushService {
         ? payload.data.sourceDeviceId.trim()
         : '';
 
-    const targetSubscriptions = sourceDeviceId
+    const filteredByOrigin = sourceDeviceId
       ? subscriptions.filter(
           (sub) =>
             !(
@@ -149,6 +153,24 @@ export class WebPushService {
             ),
         )
       : subscriptions;
+
+    // Si un mismo dispositivo Android rotó su token FCM tras reinstalación, conservar solo el más reciente por deviceId
+    const latestFcmByDevice = new Map<string, WebPushSubscription>();
+    const nonDeviceSubscriptions: WebPushSubscription[] = [];
+    for (const sub of filteredByOrigin) {
+      if (sub.endpoint.startsWith(FCM_ENDPOINT_PREFIX) && sub.keys?.auth) {
+        const prev = latestFcmByDevice.get(sub.keys.auth);
+        if (!prev || (sub.createdAt ?? 0) >= (prev.createdAt ?? 0)) {
+          latestFcmByDevice.set(sub.keys.auth, sub);
+        }
+      } else {
+        nonDeviceSubscriptions.push(sub);
+      }
+    }
+    const targetSubscriptions = [
+      ...nonDeviceSubscriptions,
+      ...latestFcmByDevice.values(),
+    ];
 
     if (targetSubscriptions.length === 0) {
       return { total: 0, sent: 0, failed: 0, details: [] };
