@@ -445,7 +445,8 @@ export async function handleIosShortcutWebhook(
     const amountFormatted = Math.round(Number(payment.amount) || 0).toLocaleString('es-CO');
     const senderSpoken = payment.senderName ? ` de ${payment.senderName}` : '';
     const speechText =
-      pipelineResult.status === 'PROCESSED'
+      pipelineResult.status === 'PROCESSED' ||
+      pipelineResult.status === 'DUPLICATE_PAYMENT'
         ? `¡Pago confirmado! Recibiste ${amountFormatted} pesos${senderSpoken} por ${walletSpoken}.`
         : '';
 

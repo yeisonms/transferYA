@@ -375,6 +375,7 @@ describe('Webhook de Atajos de iOS para iPhone (src/backend/webhook/ios-shortcut
       const payload = JSON.parse(res.end.mock.calls[0][0]);
       expect(payload.success).toBe(true);
       expect(payload.status).toBe('IGNORED_NON_PAYMENT');
+      expect(payload.speechText).toBe('');
       expect(mockWhatsappClient.sendPaymentAlert).not.toHaveBeenCalled();
     });
 
@@ -410,6 +411,8 @@ describe('Webhook de Atajos de iOS para iPhone (src/backend/webhook/ios-shortcut
 
       const payload2 = JSON.parse(second.res.end.mock.calls[0][0]);
       expect(payload2.status).toBe('DUPLICATE_PAYMENT');
+      expect(payload2.speechText).toContain('40.000');
+      expect(payload2.speechText).toContain('Bancolombia');
       // No debe volver a disparar WhatsApp
       expect(mockWhatsappClient.sendPaymentAlert).toHaveBeenCalledTimes(1);
     });
