@@ -8732,6 +8732,211 @@
         const amtText = isBreB
           ? "VALOR OCULTO"
           : (tx.amount ? `$ ${Number(tx.amount).toLocaleString("es-CO")} COP` : "--");
+        const isCloud = tx.device_id?.startsWith("cloud_email_") || tx.wallet_package === "com.nequi.inbound.email" || tx.wallet_package === "com.bancolombia.inbound.email";
+        const boxLabel = isCloud ? "✉️ Respaldo Gmail" : getDeviceLabel(tx.device_id);
+        const anim = highlightId && tx.id === highlightId ? "animate-payment-in" : "";
+        const timeLabel = getColombiaDateTimeLabel(getTxTimestamp(tx));
+
+        return `
+          <tr onclick="openTransactionDrawer('${escapeHtml(tx.id)}')" 
+              class="cursor-pointer hover:bg-ty-surface/80 transition-colors group ${anim}"
+              title="Haz clic para ver el detalle y comprobante completo">
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full ${avatarBg} flex items-center justify-center font-bold text-xs shrink-0">
+                  ${avatarLetter}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-bold text-white text-sm group-hover:text-ty-emerald transition-colors truncate">
+                    ${escapeHtml(tx.sender_name || tx.raw_title || "Transferencia")}
+                  </div>
+                  <div class="text-[11px] text-ty-muted truncate">
+                    ${escapeHtml(wallet)} • ${escapeHtml(boxLabel)} • ${timeLabel}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3.5 px-4 font-mono text-xs text-ty-muted whitespace-nowrap hidden lg:table-cell">
+              ${tx.payment_reference ? `<span class="bg-slate-200/80 dark:bg-black/30 border border-slate-300 dark:border-ty-border px-2 py-0.5 rounded text-[11px] text-slate-800 dark:text-slate-300 font-bold">${escapeHtml(tx.payment_reference)}</span>` : `<span class="text-ty-muted/60">—</span>`}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              ${getStatusBadgeHtml(tx)}
+            </td>
+            <td class="py-3.5 px-4 text-right tabular-nums whitespace-nowrap">
+              <span class="text-base font-extrabold ${isBreB ? "text-amber-400 text-xs sm:text-sm font-bold" : (countable ? "text-ty-emerald" : "text-ty-muted line-through")}">
+                ${amtText}
+              </span>
+              <span class="text-[10px] ${isBreB ? "text-amber-400/80 font-sans" : "text-ty-muted font-mono"} block">
+                ${isBreB ? "Ver app DaviPlata" : "COP"}
+              </span>
+            </td>
+            <td class="py-3.5 px-3 text-right whitespace-nowrap text-ty-muted group-hover:text-white transition-colors">
+              <svg class="w-4 h-4 inline-block group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      mobileList.innerHTML = filteredTransactions.map((tx) => {
+        const wallet = detectWallet(tx);
+        const isBancolombia = wallet === "BANCOLOMBIA";
+        const isNequi = wallet === "NEQUI";
+        const isBreB = isDaviplataBreB(tx);
+        const avatarBg = isBancolombia
+          ? "bg-[#FDDA24]/15 text-[#D4A017] dark:text-[#FDDA24] border border-[#FDDA24]/30"
+          : isNequi
+          ? "bg-[#DA0081]/15 text-[#E10098] border border-[#DA0081]/30"
+          : "bg-[#ED1C24]/15 text-[#ED1C24] border border-[#ED1C24]/30";
+        const avatarLetter = isBancolombia ? "B" : isNequi ? "N" : "D";
+        const countable = isCountableMoney(tx);
+        const amtText = isBreB
+          ? "VALOR OCULTO"
+          : (tx.amount ? `$ ${Number(tx.amount).toLocaleString("es-CO")} COP` : "--");
+        const isCloud = tx.device_id?.startsWith("cloud_email_") || tx.wallet_package === "com.nequi.inbound.email" || tx.wallet_package === "com.bancolombia.inbound.email";
+        const boxLabel = isCloud ? "✉️ Respaldo Gmail" : getDeviceLabel(tx.device_id);
+        const anim = highlightId && tx.id === highlightId ? "animate-payment-in" : "";
+        const timeLabel = getColombiaDateTimeLabel(getTxTimestamp(tx));
+
+        return `
+          <div onclick="openTransactionDrawer('${escapeHtml(tx.id)}')" 
+               class="p-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-ty-surface/60 transition-colors ${anim}">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-full ${avatarBg} flex items-center justify-center font-bold text-xs shrink-0">
+                ${avatarLetter}
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-white text-sm truncate">
+                  ${escapeHtml(tx.sender_name || tx.raw_title || "Transferencia")}
+                </div>
+                <div class="text-[11px] text-ty-muted truncate">
+                  ${escapeHtml(wallet)} • ${escapeHtml(boxLabel)} • ${timeLabel}
+                </div>
+                <div class="mt-1">
+                  ${getStatusBadgeHtml(tx)}
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-base font-extrabold tabular-nums ${isBreB ? "text-amber-400 text-xs sm:text-sm font-bold" : (countable ? "text-ty-emerald" : "text-ty-muted line-through")}">
+                ${amtText}
+              </div>
+              <span class="text-[10px] ${isBreB ? "text-amber-400/80 font-sans" : "text-ty-muted font-mono"} block">
+                ${isBreB ? "Ver app DaviPlata" : "COP"}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 4. HISTORIAL DIARIO, CSV Y MODO POS
+    // =========================================================================
+    function renderDailyClosingTable() {
+      const tbody = document.getElementById("dailyClosingBody");
+      const mobList = document.getElementById("dailyClosingMobileList");
+      const summaryBadge = document.getElementById("dailyClosingSummaryBadge");
+      const byDay = new Map();
+
+      for (const tx of getScopedTransactions()) {
+        if (!isCountableMoney(tx)) continue;
+        const dayKey = getColombiaDateKey(getTxTimestamp(tx));
+        if (!byDay.has(dayKey)) byDay.set(dayKey, { dayKey, nequiCount: 0, nequiSum: 0, bancolombiaCount: 0, bancolombiaSum: 0, daviCount: 0, daviSum: 0, totalCount: 0, totalSum: 0 });
+        const e = byDay.get(dayKey);
+        const amt = Number(tx.amount);
+        const w = detectWallet(tx);
+        if (w === "NEQUI") { e.nequiCount++; e.nequiSum += amt; }
+        else if (w === "BANCOLOMBIA") { e.bancolombiaCount++; e.bancolombiaSum += amt; }
+        else { e.daviCount++; e.daviSum += amt; }
+        e.totalCount++;
+        e.totalSum += amt;
+      }
+
+      const rows = Array.from(byDay.values()).sort((a, b) => b.dayKey.localeCompare(a.dayKey));
+
+      if (summaryBadge) {
+        summaryBadge.textContent = `${rows.length} ${rows.length === 1 ? 'día registrado' : 'días registrados'}`;
+      }
+
+      if (rows.length === 0) {
+        const emptyMsg = `
+          <div class="p-8 text-center text-ty-muted space-y-2">
+            <div class="w-10 h-10 rounded-full bg-ty-surface flex items-center justify-center mx-auto text-ty-muted">📅</div>
+            <p class="font-bold text-white text-sm">No hay cierres diarios registrados aún</p>
+            <p class="text-xs">Los cierres se generarán automáticamente a medida que recibas transferencias.</p>
+          </div>
+        `;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-xs font-mono text-ty-muted">${emptyMsg}</td></tr>`;
+        if (mobList) mobList.innerHTML = emptyMsg;
+        return;
+      }
+
+      const fmt = (n) => Number(n).toLocaleString("es-CO");
+
+      // Render escritorio
+      if (tbody) {
+        tbody.innerHTML = rows.map((r) => `
+          <tr class="hover:bg-ty-surface/50 transition-colors">
+            <td class="py-4 px-4 sm:px-6">
+              <div class="font-bold text-white text-sm">${getColombiaFriendlyDay(r.dayKey)}</div>
+              <div class="text-xs text-ty-muted font-mono mt-0.5">${r.dayKey}</div>
+            </td>
+            <td class="py-4 px-4 text-right">
+              <div class="inline-flex flex-col items-end">
+                <span class="text-xs font-bold text-pink-300">$ ${fmt(r.nequiSum)}</span>
+                <span class="text-[11px] text-ty-muted font-medium">${r.nequiCount} ${r.nequiCount === 1 ? 'pago' : 'pagos'}</span>
+              </div>
+            </td>
+            <td class="py-4 px-4 text-right">
+              <div class="inline-flex flex-col items-end">
+                <span class="text-xs font-bold text-amber-400">$ ${fmt(r.bancolombiaSum)}</span>
+                <span class="text-[11px] text-ty-muted font-medium">${r.bancolombiaCount} ${r.bancolombiaCount === 1 ? 'pago' : 'pagos'}</span>
+              </div>
+            </td>
+            <td class="py-4 px-4 text-right">
+              <div class="inline-flex flex-col items-end">
+                <span class="text-xs font-bold text-red-300">$ ${fmt(r.daviSum)}</span>
+                <span class="text-[11px] text-ty-muted font-medium">${r.daviCount} ${r.daviCount === 1 ? 'pago' : 'pagos'}</span>
+              </div>
+            </td>
+            <td class="py-4 px-4 text-right text-xs font-medium text-white">
+              ${r.totalCount} ${r.totalCount === 1 ? 'pago' : 'pagos'}
+            </td>
+            <td class="py-4 px-4 text-right tabular-nums text-base font-extrabold text-emerald-400">
+              $ ${fmt(r.totalSum)} <span class="text-xs font-normal text-ty-muted">COP</span>
+            </td>
+            <td class="py-4 px-4 text-right">
+              <button onclick="jumpToDayFilter('${r.dayKey}')" class="px-3 py-1.5 rounded-xl bg-ty-surface border border-ty-border hover:border-emerald-500/50 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-all inline-flex items-center gap-1">
+                <span>Ver Movimientos</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      // Render móvil
+      if (mobList) {
+        mobList.innerHTML = rows.map((r) => `
+          <div class="p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-white text-sm">${getColombiaFriendlyDay(r.dayKey)}</div>
+                <div class="text-[11px] text-ty-muted font-mono">${r.dayKey}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-base font-extrabold text-emerald-400 tabular-nums">$ ${fmt(r.totalSum)} COP</div>
+                <div class="text-[11px] text-ty-muted">${r.totalCount} ${r.totalCount === 1 ? 'pago' : 'pagos'}</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
+              <div class="p-2 rounded-xl bg-ty-surface border border-ty-border flex items-center justify-between">
+                <span class="text-ty-muted">Nequi:</span>
+                <span class="font-bold text-pink-300">$ ${fmt(r.nequiSum)}</span>
+              </div>
               <div class="p-2 rounded-xl bg-ty-surface border border-ty-border flex items-center justify-between">
                 <span class="text-ty-muted">Bancolombia:</span>
                 <span class="font-bold text-amber-400">$ ${fmt(r.bancolombiaSum)}</span>
