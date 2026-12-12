@@ -3,6 +3,7 @@ import type { SubscriptionStatus } from '../../domain/routing/types.js';
 export type AdminSubscriptionAction =
   | 'ACTIVATE_TRIAL'
   | 'EXTEND_30_DAYS'
+  | 'ADJUST_SUBSCRIPTION_DAYS'
   | 'PAUSE'
   | 'RESUME'
   | 'UPDATE_BILLING_PHONE'
@@ -17,6 +18,8 @@ export interface AdminSubscriptionActionPayload {
   merchantId: string;
   action: AdminSubscriptionAction;
   days?: number;
+  adjustMode?: 'SET_REMAINING_DAYS' | 'ADD_DELTA_DAYS';
+  targetSubscriptionStatus?: 'ACTIVE' | 'TRIAL' | 'PAST_DUE';
   planId?: string;
   billingPhone?: string;
   referenceCode?: string;

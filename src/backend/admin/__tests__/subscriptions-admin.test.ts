@@ -586,6 +586,136 @@ describe('Ticket 20 — Admin Subscriptions Service Logic', () => {
     expect(list[0].monthlyAlertsQuota).toBe(7500);
     expect(list[0].monthlyPaymentsNotified).toBe(53);
   });
+
+  it('ejecuta ADJUST_SUBSCRIPTION_DAYS en modo SET_REMAINING_DAYS para corregir de 37 a 30 días exactos', async () => {
+    const repo = new InMemoryAdminRepository();
+    repo.merchants = [
+      {
+        id: 'm-37d',
+        name: 'Comercio 37 Días',
+        owner_id: 'o-37d',
+        status: 'ACTIVE',
+        subscription_status: 'ACTIVE',
+        subscription_ends_at: new Date(baseTime + 37 * 86_400_000).toISOString(),
+        created_at: new Date(baseTime).toISOString(),
+      },
+    ];
+
+    const res = await applySubscriptionAction(
+      repo,
+      {
+        merchantId: 'm-37d',
+        action: 'ADJUST_SUBSCRIPTION_DAYS',
+        adjustMode: 'SET_REMAINING_DAYS',
+        days: 30,
+      },
+      baseTime,
+    );
+
+    expect(res.summary?.remainingDays).toBe(30);
+    expect(res.summary?.effectiveSubscriptionStatus).toBe('ACTIVE');
+    expect(res.summary?.subscriptionEndsAt).toBe(baseTime + 30 * 86_400_000);
+    expect(res.message).toContain('30 días restantes');
+  });
+
+  it('ejecuta ADJUST_SUBSCRIPTION_DAYS en modo ADD_DELTA_DAYS para restar días de más o sumar días extra', async () => {
+    const repo = new InMemoryAdminRepository();
+    repo.merchants = [
+      {
+        id: 'm-delta',
+        name: 'Comercio Delta',
+        owner_id: 'o-delta',
+        status: 'ACTIVE',
+        subscription_status: 'TRIAL',
+        subscription_ends_at: new Date(baseTime + 37 * 86_400_000).toISOString(),
+        created_at: new Date(baseTime).toISOString(),
+      },
+    ];
+
+    // Restar 17 días (37 -> 20) manteniendo TRIAL
+    const minus17 = await applySubscriptionAction(
+      repo,
+      {
+        merchantId: 'm-delta',
+        action: 'ADJUST_SUBSCRIPTION_DAYS',
+        adjustMode: 'ADD_DELTA_DAYS',
+        days: -17,
+      },
+      baseTime,
+    );
+    expect(minus17.summary?.remainingDays).toBe(20);
+    expect(minus17.summary?.subscriptionStatus).toBe('TRIAL');
+
+    // Sumar 5 días adicionales y cambiar a ACTIVE
+    const plus5 = await applySubscriptionAction(
+      repo,
+      {
+        merchantId: 'm-delta',
+        action: 'ADJUST_SUBSCRIPTION_DAYS',
+        adjustMode: 'ADD_DELTA_DAYS',
+        days: 5,
+        targetSubscriptionStatus: 'ACTIVE',
+      },
+      baseTime,
+    );
+    expect(plus5.summary?.remainingDays).toBe(25);
+    expect(plus5.summary?.subscriptionStatus).toBe('ACTIVE');
+
+    // Restar más días de los que tiene (-30 sobre 25 -> PAST_DUE con 0 días)
+    const expire = await applySubscriptionAction(
+      repo,
+      {
+        merchantId: 'm-delta',
+        action: 'ADJUST_SUBSCRIPTION_DAYS',
+        adjustMode: 'ADD_DELTA_DAYS',
+        days: -30,
+      },
+      baseTime,
+    );
+    expect(expire.summary?.remainingDays).toBe(0);
+    expect(expire.summary?.effectiveSubscriptionStatus).toBe('PAST_DUE');
+  });
+
+  it('ejecuta ADJUST_SUBSCRIPTION_DAYS con 0 días marcando como vencido y valida errores', async () => {
+    const repo = new InMemoryAdminRepository();
+    repo.merchants = [
+      {
+        id: 'm-zero',
+        name: 'Comercio Cero',
+        owner_id: 'o-zero',
+        status: 'ACTIVE',
+        subscription_status: 'ACTIVE',
+        subscription_ends_at: new Date(baseTime + 15 * 86_400_000).toISOString(),
+        created_at: new Date(baseTime).toISOString(),
+      },
+    ];
+
+    const zeroRes = await applySubscriptionAction(
+      repo,
+      {
+        merchantId: 'm-zero',
+        action: 'ADJUST_SUBSCRIPTION_DAYS',
+        adjustMode: 'SET_REMAINING_DAYS',
+        days: 0,
+      },
+      baseTime,
+    );
+    expect(zeroRes.summary?.remainingDays).toBe(0);
+    expect(zeroRes.summary?.effectiveSubscriptionStatus).toBe('PAST_DUE');
+
+    await expect(
+      applySubscriptionAction(
+        repo,
+        {
+          merchantId: 'm-zero',
+          action: 'ADJUST_SUBSCRIPTION_DAYS',
+          adjustMode: 'SET_REMAINING_DAYS',
+          days: -5,
+        },
+        baseTime,
+      ),
+    ).rejects.toThrow(/0 o un número positivo/);
+  });
 });
 
 describe('Ticket 20 — api/v1/admin/subscriptions Handler HTTP Unit Tests', () => {

@@ -242,6 +242,86 @@ export async function applySubscriptionAction(
       break;
     }
 
+    case 'ADJUST_SUBSCRIPTION_DAYS': {
+      const MS_PER_DAY = 86_400_000;
+      if (payload.days === undefined || payload.days === null) {
+        throw new Error('Debes indicar la cantidad de días para el ajuste manual.');
+      }
+      const parsedDays = Number(payload.days);
+      if (!Number.isFinite(parsedDays)) {
+        throw new Error('La cantidad de días debe ser un número válido.');
+      }
+      const days = Math.trunc(parsedDays);
+      if (Math.abs(days) > 3650) {
+        throw new Error('El ajuste manual máximo permitido es de 3650 días.');
+      }
+
+      const mode = payload.adjustMode ?? 'SET_REMAINING_DAYS';
+      const resolveTargetStatus = (): SubscriptionStatus => {
+        if (
+          payload.targetSubscriptionStatus === 'TRIAL' ||
+          payload.targetSubscriptionStatus === 'ACTIVE'
+        ) {
+          return payload.targetSubscriptionStatus;
+        }
+        return merchant.subscription_status === 'TRIAL' ? 'TRIAL' : 'ACTIVE';
+      };
+
+      let endsAtMs: number;
+      if (mode === 'SET_REMAINING_DAYS') {
+        if (days < 0) {
+          throw new Error(
+            'Para fijar días restantes exactos debes ingresar 0 o un número positivo. Usa modo delta (+/-) para restar días.',
+          );
+        }
+        if (days === 0 || payload.targetSubscriptionStatus === 'PAST_DUE') {
+          endsAtMs = nowMs - 1000;
+          updates.subscription_status = 'PAST_DUE';
+          updates.status = merchant.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE';
+        } else {
+          endsAtMs = nowMs + days * MS_PER_DAY;
+          updates.subscription_status = resolveTargetStatus();
+          updates.status = 'ACTIVE';
+        }
+      } else if (mode === 'ADD_DELTA_DAYS') {
+        const baseMs =
+          currentEndsAtMs && currentEndsAtMs > nowMs ? currentEndsAtMs : nowMs;
+        const candidateEndsAtMs = baseMs + days * MS_PER_DAY;
+        if (candidateEndsAtMs <= nowMs || payload.targetSubscriptionStatus === 'PAST_DUE') {
+          endsAtMs = Math.min(candidateEndsAtMs, nowMs - 1000);
+          updates.subscription_status = 'PAST_DUE';
+          updates.status = merchant.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE';
+        } else {
+          endsAtMs = candidateEndsAtMs;
+          updates.subscription_status = resolveTargetStatus();
+          updates.status = 'ACTIVE';
+        }
+      } else {
+        throw new Error(`Modo de ajuste manual no soportado: ${String(mode)}`);
+      }
+
+      const iso = new Date(endsAtMs).toISOString();
+      updates.subscription_ends_at = iso;
+      updates.subscription_expires_at = iso;
+      if (payload.planId) {
+        updates.plan_id = payload.planId;
+      }
+      if (endsAtMs > nowMs + 2 * MS_PER_DAY) {
+        updates.renewal_day2_sent_at = null;
+        updates.renewal_day1_sent_at = null;
+      }
+
+      const newRemaining = getRemainingSubscriptionDays(endsAtMs, nowMs);
+      if (newRemaining <= 0) {
+        message =
+          'Vigencia ajustada manualmente: suscripción marcada como vencida (0 días restantes).';
+      } else {
+        const statusLabel = updates.subscription_status === 'TRIAL' ? 'TRIAL' : 'PRO ACTIVO';
+        message = `Vigencia ajustada manualmente a ${newRemaining} días restantes (${statusLabel}, corte: ${iso.split('T')[0]}).`;
+      }
+      break;
+    }
+
     case 'CHANGE_PLAN': {
       const targetPlanId = payload.planId || 'emprendedor';
       updates.plan_id = targetPlanId;
