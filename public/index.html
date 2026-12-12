@@ -8784,6 +8784,10 @@
           if (colWidths && colWidths.length > 0) {
             ws["!cols"] = colWidths.map((w) => ({ wch: w }));
           }
+          XLSX.utils.book_append_sheet(wb, ws, sheetName || "TransferYA");
+          XLSX.writeFile(wb, xlsxFilename);
+          return true;
+        } catch (err) {
           console.warn("SheetJS XLSX generation error, falling back to CSV:", err);
         }
       }

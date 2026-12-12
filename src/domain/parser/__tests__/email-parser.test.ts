@@ -209,6 +209,34 @@ describe('Motor de Parsing de Inbound Email (Ruta Cloud TransferYA)', () => {
       }
     });
 
+    it('debe parsear el formato real de Nequi Negocios QR Bre-B ("Detalle de tu venta por Bre-B" / "Venta exitosa")', () => {
+      const negociosEmail: InboundEmailInput = {
+        from: 'notificaciones@nequi.com.co',
+        subject: 'Detalle de tu venta por Bre-B',
+        text: `
+          Venta exitosa por $ 20.000
+          Detalle de la venta
+          Monto:$ 20.000
+          Estado:Aprobada
+          Fecha:12/12/2026 11:00:42
+          Pagador:SARA CHARA
+          Banco:Nequi
+          Referencia:M06696692
+          Número de transacción:20261212345544001ENT396417152959509N
+          Método de pago:QR Negocios Bre-B
+        `,
+      };
+
+      const result = parseInboundEmail(negociosEmail);
+      expect(result.success).toBe(true);
+      if (result.success && result.type === 'PAYMENT') {
+        expect(result.payment.wallet).toBe('NEQUI');
+        expect(result.payment.amount).toBe(20000);
+        expect(result.payment.senderName).toBe('Sara Chara');
+        expect(result.payment.reference).toBe('M06696692');
+      }
+    });
+
     it('debe descartar correos de seguridad, claves dinámicas o restablecimiento de contraseña', () => {
       const securityEmail: InboundEmailInput = {
         from: 'seguridad@nequi.com.co',

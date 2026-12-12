@@ -131,7 +131,7 @@ export function parseGoogleForwardingEmail(
 
 // Barrera positiva obligatoria para correos bancarios: garantiza evidencia explícita de dinero ENTRANTE
 const INCOMING_EMAIL_POSITIVE_REGEX =
-  /\b(recibiste|recibi[oó]|ha\s+recibido|te\s+enviaron|te\s+envi[oó]|te\s+acaban\s+de\s+enviar|te\s+transfirieron|te\s+transfiri[oó]|le\s+transfirieron|te\s+pasaron|te\s+lleg[oó]\s+plata|plata\s+recibida|pago\s+recibido|transferencia\s+recibida|recepci[oó]n\s+de\s+pago|valor\s+recibido|abono\s+por|ingreso\s+de\s+dinero)\b|¿qui[eé]n\s+te\s+la\s+envi[oó]\?/i;
+  /\b(recibiste|recibi[oó]|ha\s+recibido|te\s+enviaron|te\s+envi[oó]|te\s+acaban\s+de\s+enviar|te\s+transfirieron|te\s+transfiri[oó]|le\s+transfirieron|te\s+pasaron|te\s+lleg[oó]\s+plata|plata\s+recibida|pago\s+recibido|transferencia\s+recibida|recepci[oó]n\s+de\s+pago|valor\s+recibido|abono\s+por|ingreso\s+de\s+dinero|venta\s+exitosa|detalle\s+de\s+(?:la|tu)\s+venta|tu\s+venta\s+por|qr\s+negocios)\b|¿qui[eé]n\s+te\s+la\s+envi[oó]\?/i;
 
 // Patrones de descarte para correos de Nequi que no son pagos entrantes
 const NEQUI_EMAIL_NEGATIVE_PATTERNS = [
@@ -201,6 +201,7 @@ export function parseNequiEmailReceipt(email: InboundEmailInput): ParseResult {
   const senderPatterns = [
     /(?:recibiste|te enviaron)\s+[\$\d.,\s]+\s+de\s+([a-zA-ZÁÉÍÓÚÑáéíóúñ\s]+?)(?:\s+el|\s+a las|\s+desde|\s+a tu Nequi|\s+en Nequi|\.|$)/i,
     /(?:^|\n)\s*¿Qui[eé]n te la envi[oó]\?[:\s]*([^\n\r]+)/i,
+    /(?:^|\n)\s*Pagador[:\s]*([^\n\r]+)/i,
     /(?:^|\n)\s*Env[ií]a[:\s]*([^\n\r]+)/i,
     /(?:^|\n)\s*Nombre[:\s]*([^\n\r]+)/i,
     /(?:^|\n)\s*recibiste plata de[:\s]*([^\n\r]+)/i,
