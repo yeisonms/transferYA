@@ -54,7 +54,7 @@ object PaymentNotificationParser {
             RegexOption.IGNORE_CASE
         ),
         Regex(
-            """\b(enviaste\s+plata|pagaste\s+\$|enviaste\s+\$|compraste\s+\$|compra\s+por\s+\$|transferiste\s+\$|env[ií]o\s+de\s+plata(?:\s+exitoso|\s+por)|el\s+env[ií]o\s+de\s+plata\s+por|detalle\s+del\s+env[ií]o)\b""",
+            """\b(pagaste|enviaste|compraste|transferiste|retiraste|sacaste|listo\s+tu\s+pago\s+en|tu\s+comprobante\s+de\s+pago|referente\s+de\s+pago|pago\s+de\s+factura|realizaste\s+un\s+pago|pago\s+pse|compra\s+por\s+\$|env[ií]o\s+de\s+plata(?:\s+exitoso|\s+por)|el\s+env[ií]o\s+de\s+plata\s+por|detalle\s+del\s+env[ií]o)\b""",
             RegexOption.IGNORE_CASE
         ),
         Regex(

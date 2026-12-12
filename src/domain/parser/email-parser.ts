@@ -129,10 +129,15 @@ export function parseGoogleForwardingEmail(
   };
 }
 
+// Barrera positiva obligatoria para correos bancarios: garantiza evidencia explícita de dinero ENTRANTE
+const INCOMING_EMAIL_POSITIVE_REGEX =
+  /\b(recibiste|recibi[oó]|ha\s+recibido|te\s+enviaron|te\s+envi[oó]|te\s+acaban\s+de\s+enviar|te\s+transfirieron|te\s+transfiri[oó]|le\s+transfirieron|te\s+pasaron|te\s+lleg[oó]\s+plata|plata\s+recibida|pago\s+recibido|transferencia\s+recibida|recepci[oó]n\s+de\s+pago|valor\s+recibido|abono\s+por|ingreso\s+de\s+dinero)\b|¿qui[eé]n\s+te\s+la\s+envi[oó]\?/i;
+
 // Patrones de descarte para correos de Nequi que no son pagos entrantes
 const NEQUI_EMAIL_NEGATIVE_PATTERNS = [
   /\b(clave din[aá]mica|nuevo inicio de sesi[oó]n|c[oó]digo de seguridad|cambio de clave|restablecer tu clave)\b/i,
-  /\b(enviaste plata|pagaste\s+\$|env[ií]o exitoso|retiro exitoso|sacaste plata)\b/i,
+  /\b(pagaste|enviaste|compraste|transferiste|retiraste|sacaste)\b/i,
+  /\b(listo\s+tu\s+pago\s+en|tu\s+comprobante\s+de\s+pago|referente\s+de\s+pago|pago\s+de\s+factura|realizaste\s+un\s+pago|pago\s+pse|recarga\s+exitosa|env[ií]o\s+exitoso|retiro\s+exitoso|retiro\s+en\s+cajero|compra\s+por\s+\$|env[ií]o\s+de\s+plata|detalle\s+del\s+env[ií]o)\b/i,
   /\b(conoce las nuevas tarifas|disfruta de descuentos|pr[eé]stamo salvavidas)\b/i,
 ];
 
@@ -153,6 +158,15 @@ export function parseNequiEmailReceipt(email: InboundEmailInput): ParseResult {
         reason: 'El correo corresponde a seguridad, cambio de clave o transacción saliente',
       };
     }
+  }
+
+  // 1b. Barrera positiva obligatoria: exigir evidencia explícita de ingreso de dinero
+  if (!INCOMING_EMAIL_POSITIVE_REGEX.test(combined)) {
+    return {
+      success: false,
+      error: 'NOT_A_PAYMENT',
+      reason: 'El correo no contiene evidencia explícita de dinero entrante',
+    };
   }
 
   // 2. Extraer Monto
@@ -245,7 +259,8 @@ export function parseNequiEmailReceipt(email: InboundEmailInput): ParseResult {
 // Patrones de descarte para correos de Bancolombia que no son abonos entrantes
 const BANCOLOMBIA_EMAIL_NEGATIVE_PATTERNS = [
   /\b(clave din[aá]mica|nuevo inicio de sesi[oó]n|c[oó]digo de seguridad|cambio de clave|restablecer tu clave)\b/i,
-  /\b(compra por\s+\$|compraste\s+\$|pagaste\s+\$|transferiste\s+\$|retiro por\s+\$|retiro en cajero)\b/i,
+  /\b(pagaste|enviaste|compraste|transferiste|retiraste|sacaste)\b/i,
+  /\b(compra\s+por\s+\$|retiro\s+por\s+\$|retiro\s+en\s+cajero|listo\s+tu\s+pago\s+en|tu\s+comprobante\s+de\s+pago|referente\s+de\s+pago|pago\s+de\s+factura|realizaste\s+un\s+pago|pago\s+pse)\b/i,
   /\b(informaci[oó]n de tus llaves|conoce las nuevas tarifas|disfruta de descuentos)\b/i,
 ];
 
@@ -266,6 +281,15 @@ export function parseBancolombiaEmailReceipt(email: InboundEmailInput): ParseRes
         reason: 'El correo corresponde a seguridad, clave dinámica o transacción saliente',
       };
     }
+  }
+
+  // 1b. Barrera positiva obligatoria: exigir evidencia explícita de ingreso de dinero
+  if (!INCOMING_EMAIL_POSITIVE_REGEX.test(combined)) {
+    return {
+      success: false,
+      error: 'NOT_A_PAYMENT',
+      reason: 'El correo no contiene evidencia explícita de dinero entrante',
+    };
   }
 
   // 2. Extraer Monto

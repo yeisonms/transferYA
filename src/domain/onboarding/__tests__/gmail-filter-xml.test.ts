@@ -5,6 +5,7 @@ import {
   buildGmailFilterFilename,
   buildGmailFilterXml,
   escapeXmlValue,
+  GMAIL_PAYMENT_EXCLUDE_QUERY,
   GMAIL_PAYMENT_SENDERS_QUERY,
   GMAIL_SETTINGS_URLS,
   isValidForwardingEmail,
@@ -27,13 +28,17 @@ describe('Generador automático de filtros Gmail (.xml)', () => {
       `<apps:property name='from' value='${GMAIL_PAYMENT_SENDERS_QUERY}'/>`,
     );
     expect(xml).toContain(
+      `<apps:property name='doesNotHaveTheWord' value='${GMAIL_PAYMENT_EXCLUDE_QUERY}'/>`,
+    );
+    expect(xml).toContain(
       `<apps:property name='forwardTo' value='pago+comercio-123@transferya.app'/>`,
     );
     expect(xml).toContain(`<apps:property name='sizeOperator' value='s_sl'/>`);
     expect(xml).toContain(`<apps:property name='sizeUnit' value='s_smb'/>`);
     expect(xml).toContain(`<name>TransferYA (Droguería La Salud)</name>`);
     expect(xml).not.toContain(`name='label'`);
-    expect(xml).not.toContain(`doesNotHaveTheWord`);
+    expect(xml).not.toContain(`hasTheWord`);
+    expect(xml).not.toContain(`factura`);
   });
 
   it('incluye propiedad label cuando se especifica una etiqueta opcional y escapa caracteres XML', () => {
@@ -90,6 +95,8 @@ describe('Generador automático de filtros Gmail (.xml)', () => {
     const html = readFileSync(htmlPath, 'utf-8');
 
     expect(html).toContain('downloadGmailFilterXml()');
+    expect(html).toContain('GMAIL_PAYMENT_EXCLUDE_QUERY');
+    expect(html).toContain('doesNotHaveTheWord');
     expect(html).toContain('https://mail.google.com/mail/#settings/filters');
     expect(html).toContain('https://mail.google.com/mail/#settings/general');
     expect(html).not.toContain('#settings/fwdandpop');

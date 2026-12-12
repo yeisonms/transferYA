@@ -134,6 +134,12 @@ class VoiceAlertManagerTest {
                 rawText = "Tu clave dinámica es 482910. No la compartas."
             )
         )
+        assertFalse(
+            PaymentNotificationParser.isIncomingPayment(
+                rawTitle = "Tu comprobante de pago Claro Móvil",
+                rawText = "Pagaste con Nequi tu factura por \$192.395."
+            )
+        )
     }
 
     @Test

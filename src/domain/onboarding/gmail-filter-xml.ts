@@ -9,6 +9,8 @@ export interface GmailFilterXmlOptions {
   updatedAtIso?: string;
   /** Consulta personalizada en el campo `from` (opcional) */
   fromQuery?: string;
+  /** Consulta opcional de exclusión (`doesNotHaveTheWord`) para filtrar egresos sin perder ingresos reales */
+  excludeQuery?: string;
 }
 
 /**
@@ -17,6 +19,14 @@ export interface GmailFilterXmlOptions {
  */
 export const GMAIL_PAYMENT_SENDERS_QUERY =
   '(nequi.com OR nequi.com.co OR notificacionesbancolombia.com OR bancolombia.com.co)';
+
+/**
+ * Exclusión segura para el filtro XML de Gmail: descarta solo verbos inequívocos de salida
+ * de dinero en segunda persona sin usar `hasTheWord` ni `factura`, garantizando que no se
+ * pierda ningún comprobante de ingreso real si Nequi o Bancolombia cambian sus textos.
+ */
+export const GMAIL_PAYMENT_EXCLUDE_QUERY =
+  'pagaste OR compraste OR enviaste OR transferiste OR retiraste';
 
 export const GMAIL_SETTINGS_URLS = {
   forwarding: 'https://mail.google.com/mail/#settings/general',
@@ -82,13 +92,22 @@ export function buildGmailFilterXml(options: GmailFilterXmlOptions): string {
   const updatedIso =
     options.updatedAtIso || new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const fromQuery = (options.fromQuery || GMAIL_PAYMENT_SENDERS_QUERY).trim();
+  const excludeQuery =
+    options.excludeQuery !== undefined
+      ? options.excludeQuery.trim()
+      : GMAIL_PAYMENT_EXCLUDE_QUERY;
   const label = options.gmailLabel ? options.gmailLabel.trim() : '';
   const filterId = `transferya-${updatedIso.replace(/[^0-9]/g, '') || '1'}`;
 
   const properties: Array<{ name: string; value: string }> = [
     { name: 'from', value: fromQuery },
-    { name: 'forwardTo', value: forwardTo },
   ];
+
+  if (excludeQuery) {
+    properties.push({ name: 'doesNotHaveTheWord', value: excludeQuery });
+  }
+
+  properties.push({ name: 'forwardTo', value: forwardTo });
 
   if (label) {
     properties.push({ name: 'label', value: label });

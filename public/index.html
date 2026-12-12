@@ -6196,6 +6196,7 @@
               <summary class="cursor-pointer font-semibold text-white/80 hover:text-white select-none">¿Prefieres crear el filtro manualmente?</summary>
               <div class="mt-2 space-y-1.5 font-mono text-[11px] text-white/90">
                 <div><strong class="text-ty-cyan">De (From):</strong> <span class="text-ty-emerald">(nequi.com OR nequi.com.co OR notificacionesbancolombia.com OR bancolombia.com.co)</span></div>
+                <div><strong class="text-ty-cyan">No contiene:</strong> <span class="text-ty-emerald">pagaste OR compraste OR enviaste OR transferiste OR retiraste</span></div>
                 <div><strong class="text-ty-cyan">Acción:</strong> Marcar casilla <em>"Reenviar a: tu_correo_transferya"</em></div>
               </div>
             </details>
@@ -8783,10 +8784,6 @@
           if (colWidths && colWidths.length > 0) {
             ws["!cols"] = colWidths.map((w) => ({ wch: w }));
           }
-          XLSX.utils.book_append_sheet(wb, ws, sheetName || "TransferYA");
-          XLSX.writeFile(wb, xlsxFilename);
-          return true;
-        } catch (err) {
           console.warn("SheetJS XLSX generation error, falling back to CSV:", err);
         }
       }
@@ -10484,6 +10481,8 @@
 
     const GMAIL_PAYMENT_SENDERS_QUERY =
       "(nequi.com OR nequi.com.co OR notificacionesbancolombia.com OR bancolombia.com.co)";
+    const GMAIL_PAYMENT_EXCLUDE_QUERY =
+      "pagaste OR compraste OR enviaste OR transferiste OR retiraste";
 
     function escapeGmailXmlValue(raw) {
       return String(raw)
@@ -10518,6 +10517,7 @@
         `\t\t<updated>${escapeGmailXmlValue(updatedIso)}</updated>`,
         "\t\t<content></content>",
         `\t\t<apps:property name='from' value='${escapeGmailXmlValue(GMAIL_PAYMENT_SENDERS_QUERY)}'/>`,
+        `\t\t<apps:property name='doesNotHaveTheWord' value='${escapeGmailXmlValue(GMAIL_PAYMENT_EXCLUDE_QUERY)}'/>`,
         `\t\t<apps:property name='forwardTo' value='${escapeGmailXmlValue(forwardToEmail)}'/>`,
         "\t\t<apps:property name='sizeOperator' value='s_sl'/>",
         "\t\t<apps:property name='sizeUnit' value='s_smb'/>",

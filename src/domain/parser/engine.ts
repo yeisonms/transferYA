@@ -45,8 +45,9 @@ const NEGATIVE_PATTERNS = [
   /\b(black\s+friday|activa\s+tu\s+tarjeta|pide\s+tu\s+tarjeta|tarjeta\s+d[eé]bito|tarjeta\s+de\s+cr[eé]dito|disfruta\s+de\s+descuentos|cashback|tus\s+favoritos|financia\s+tu\s+compra|cr[eé]dito\s+salvavidas|conoce\s+el\s+nuevo\s+cr[eé]dito|desbloqueaste|bolsillos\s+interesantes|haz\s+crecer\s+tu\s+plata|aplican\s+tyc)\b/i,
   // Retiros de efectivo
   /\b(retiro exitoso|sacaste\s+\$|retiro en cajero|en cajero bancolombia|retiro por\s+\$)\b/i,
-  // Pagos salientes / débitos / compras
-  /\b(enviaste plata|pagaste\s+\$|enviaste\s+\$|compraste\s+\$|compra\s+por\s+\$|transferiste\s+\$|env[ií]o de plata(?:\s+exitoso|\s+por\s+[\$\d.,]+\s+fue\s+exitoso)|el env[ií]o de plata por|detalle del env[ií]o)\b/i,
+  // Pagos salientes / débitos / compras / facturas
+  /\b(pagaste|enviaste|compraste|transferiste|retiraste|sacaste)\b/i,
+  /\b(listo\s+tu\s+pago\s+en|tu\s+comprobante\s+de\s+pago|referente\s+de\s+pago|pago\s+de\s+factura|realizaste\s+un\s+pago|pago\s+pse|compra\s+por\s+\$|env[ií]o\s+de\s+plata(?:\s+exitoso|\s+por\s+[\$\d.,]+\s+fue\s+exitoso)|el\s+env[ií]o\s+de\s+plata\s+por|detalle\s+del\s+env[ií]o)\b/i,
   // Avisos de seguridad y claves dinámicas
   /\b(clave din[aá]mica|nuevo inicio de sesi[oó]n|detectamos un nuevo|informaci[oó]n de tus llaves)\b/i,
 ];

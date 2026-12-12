@@ -223,6 +223,75 @@ describe('Motor de Parsing de Inbound Email (Ruta Cloud TransferYA)', () => {
         expect(result.reason).toMatch(/seguridad|clave/i);
       }
     });
+
+    it('debe rechazar el correo real de pago de factura Claro Móvil desde somos@nequi.com.co ("Pagaste con Nequi tu factura")', () => {
+      const claroBillEmail: InboundEmailInput = {
+        from: 'somos@nequi.com.co',
+        subject: 'Tu comprobante de pago Claro Móvil',
+        text: `
+          Listo tu pago en Claro Móvil
+
+          Pagaste con Nequi tu factura por
+          $192.395.
+
+          Estado: Exitoso
+
+          Comprobante de Pago
+
+          Claro Móvil
+          Referente de pago: 5684792911
+          Valor: $192.395
+          Fecha del pago: 10/Dic/2026
+        `,
+      };
+
+      const nequiRes = parseNequiEmailReceipt(claroBillEmail);
+      expect(nequiRes.success).toBe(false);
+      if (!nequiRes.success) {
+        expect(nequiRes.error).toBe('NOT_A_PAYMENT');
+      }
+
+      const unifiedRes = parseInboundEmail(claroBillEmail);
+      expect(unifiedRes.success).toBe(false);
+      if (!unifiedRes.success) {
+        expect(unifiedRes.error).toBe('NOT_A_PAYMENT');
+      }
+    });
+
+    it('debe rechazar comprobantes salientes o sin evidencia explícita de ingreso en Nequi y Bancolombia (ej. PSE / Valor sin "recibiste")', () => {
+      const pseEmail: InboundEmailInput = {
+        from: 'notificaciones@nequi.com.co',
+        subject: 'Pago PSE exitoso en EPM',
+        text: 'Pago PSE exitoso en EPM\nValor: $85.000',
+      };
+      const pseRes = parseInboundEmail(pseEmail);
+      expect(pseRes.success).toBe(false);
+      if (!pseRes.success) {
+        expect(pseRes.error).toBe('NOT_A_PAYMENT');
+      }
+
+      const bancolombiaBill: InboundEmailInput = {
+        from: 'alertasynotificaciones@ayn.notificacionesbancolombia.com',
+        subject: 'Todo salió bien con tus movimientos',
+        text: 'Bancolombia: Pagaste tu factura de energía por $120.000',
+      };
+      const bancolombiaBillRes = parseInboundEmail(bancolombiaBill);
+      expect(bancolombiaBillRes.success).toBe(false);
+      if (!bancolombiaBillRes.success) {
+        expect(bancolombiaBillRes.error).toBe('NOT_A_PAYMENT');
+      }
+
+      const bancolombiaNoPositive: InboundEmailInput = {
+        from: 'alertasynotificaciones@ayn.notificacionesbancolombia.com',
+        subject: 'Resumen de movimiento Bancolombia',
+        text: 'Bancolombia: Comprobante de operación\nValor: $120.000',
+      };
+      const bancolombiaNoPosRes = parseInboundEmail(bancolombiaNoPositive);
+      expect(bancolombiaNoPosRes.success).toBe(false);
+      if (!bancolombiaNoPosRes.success) {
+        expect(bancolombiaNoPosRes.error).toBe('NOT_A_PAYMENT');
+      }
+    });
   });
 
   describe('4. Enrutador Unificado parseInboundEmail', () => {
