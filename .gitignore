@@ -47,3 +47,7 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 *.swp
+
+# Artefactos de publicación Play Store (no versionar binarios)
+*.aab
+android/release/

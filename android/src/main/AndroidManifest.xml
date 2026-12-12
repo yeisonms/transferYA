@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Diálogo nativo "Permitir en segundo plano" (Samsung One UI: deja la batería Sin restricciones). APK de distribución directa. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Android 11+ (visibilidad de paquetes): permite conectar al motor de voz TTS en segundo plano -->
     <queries>
