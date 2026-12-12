@@ -4705,11 +4705,11 @@
           </div>
         </div>
 
-        <!-- 4 Pasos Exactos de Configuración Manual en iOS 18 / iOS 26 -->
+        <!-- 6 Pasos Exactos de Configuración Manual en iOS 17 / iOS 18 / iOS 26 (con Voz en Pantalla Bloqueada) -->
         <div id="iosManualStepsSection" class="space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div class="text-[11px] font-mono font-bold text-ty-muted uppercase tracking-wider flex items-center gap-1.5">
-              <span id="iosManualStepsHeading">⚡ 2. Configura la app "Atajos" en tu iPhone (iOS 18 / iOS 26)</span>
+              <span id="iosManualStepsHeading">⚡ 2. Configura la app "Atajos" en tu iPhone (iOS 17 / 18 / 26)</span>
             </div>
             <button type="button" onclick="closePairingModal(); openAssistedSetupModal('iphone');"
               class="text-[10.5px] font-semibold text-orange-300 hover:text-orange-200 underline shrink-0">
@@ -4734,7 +4734,7 @@
                 <span>Sin confirmar antes de ejecutar</span>
               </div>
               <p class="text-[11px] text-ty-muted leading-tight">
-                Deja <strong>Automatización</strong> encendida (verde) y <strong>Confirmar antes de ejecutar</strong> apagado <em>(o en iOS 18 marca "Ejecutar inmediatamente" &rarr; "Crear automatización en blanco")</em>.
+                Marca <strong>Ejecutar inmediatamente</strong> (o deja <strong>Automatización</strong> encendida en verde y <strong>Confirmar antes de ejecutar</strong> apagado) &rarr; <strong>Nueva automatización en blanco</strong>.
               </p>
             </div>
 
@@ -4754,23 +4754,41 @@
                 <span>Obtener contenido de URL (POST)</span>
               </div>
               <p class="text-[11px] text-ty-muted leading-tight">
-                Debajo agrega <strong>"Obtener contenido de URL"</strong> y pega tu URL. Despliega <strong>(&gt;)</strong>: <em>Método</em> <strong>POST</strong>, <em>Solicitar cuerpo</em> <strong>JSON</strong> &rarr; <em>Agregar nuevo campo (Texto)</em>: clave <code class="text-orange-300 font-bold">text</code> = variable amarilla <strong>Texto</strong>. Sal con <strong>&lt;</strong> para guardar.
+                Debajo agrega <strong>"Obtener contenido de URL"</strong> y pega tu URL. Despliega <strong>(&gt;)</strong>: <em>Método</em> <strong>POST</strong>, <em>Solicitar cuerpo</em> <strong>JSON</strong> &rarr; <em>Agregar nuevo campo (Texto)</em>: clave <code class="text-orange-300 font-bold">text</code> = variable amarilla <strong>Texto</strong>.
+              </p>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-ty-surface border border-ty-border space-y-1">
+              <div class="flex items-center gap-1.5 font-bold text-white">
+                <span class="w-5 h-5 rounded-full bg-orange-500/20 text-orange-400 flex items-center justify-center text-[10px] font-mono font-bold">5</span>
+                <span>Obtener valor del diccionario (Voz)</span>
+              </div>
+              <p class="text-[11px] text-ty-muted leading-tight">
+                Debajo agrega <strong>"Obtener valor del diccionario"</strong>. En clave escribe <code class="text-orange-300 font-bold">speechText</code> y en el campo <strong>en ...</strong> elige <strong>Contenido de URL</strong> (la variable verde del paso 4 &mdash; ⚠️ <strong>NO</strong> <em>Texto</em>).
+              </p>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-ty-surface border border-ty-border space-y-1">
+              <div class="flex items-center gap-1.5 font-bold text-white">
+                <span class="w-5 h-5 rounded-full bg-orange-500/20 text-orange-400 flex items-center justify-center text-[10px] font-mono font-bold">6</span>
+                <span>Leer texto (Voz con pantalla bloqueada)</span>
+              </div>
+              <p class="text-[11px] text-ty-muted leading-tight">
+                Debajo agrega <strong>"Leer texto"</strong>; quedará como <strong>Leer Valor de diccionario</strong>. Despliega <strong>(&gt;)</strong> &rarr; <em>Idioma:</em> <strong>Español (Colombia)</strong> y <em>Esperar hasta terminar</em> encendido. Sal con <strong>&lt;</strong> para guardar.
               </p>
             </div>
           </div>
 
           <div class="p-2.5 rounded-xl bg-ty-surface border border-ty-border text-[11px] text-ty-muted leading-snug space-y-1">
-            <div class="font-bold text-white">🔊 ¿Quieres que tu iPhone cante el pago con pantalla bloqueada?</div>
+            <div class="font-bold text-white">📧 ¿Solo te llegan correos (Bre-B / Gmail sin SMS)? Usa Apple Mail + Atajos:</div>
             <p>
-              Apple bloquea la voz de páginas web en segundo plano, pero <strong>Atajos nativos sí hablan bloqueados</strong>:
-              <strong>1)</strong> Para SMS: debajo del paso 4 agrega <strong>"Obtener valor del diccionario"</strong> (clave <code class="text-orange-400 font-bold">speechText</code>) y luego <strong>"Leer texto"</strong>.
-              <strong>2)</strong> Para Correo/Bre-B: crea otra automatización en <em>Atajos &rarr; Correo electrónico</em> (Asunto contiene <code class="text-orange-400 font-bold">recibiste</code> o Remitente <code class="text-orange-400 font-bold">bancolombia</code> / <code class="text-orange-400 font-bold">nequi</code>, <em>Ejecutar inmediatamente</em>) con la acción <strong>"Leer texto"</strong>.
+              Si solo recibes correos sin SMS, agrega tu cuenta de Gmail en la app nativa <strong>Mail</strong> de Apple y crea automatizaciones en <em>Atajos &rarr; Correo electrónico</em> con <strong>Remitente contiene</strong> <code class="text-orange-400 font-bold">bancolombia</code> (no uses <em>Asunto</em>, porque Bancolombia usa <em>"Alertas y Notificaciones"</em>) y otra con <strong>Remitente contiene</strong> <code class="text-orange-400 font-bold">nequi</code>. Marca <strong>Ejecutar inmediatamente</strong>, pon <strong>Entrada de atajo</strong> en el paso 3 (<strong>Texto</strong>) y repite exactamente los pasos 4, 5 y 6.
             </p>
           </div>
 
           <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-200 leading-snug space-y-1">
             <div class="flex items-center justify-between gap-2">
-              <strong>✅ Prueba real (no uses el botón Play ▶, envía un SMS real desde otro celular):</strong>
+              <strong>✅ Prueba real (sube el volumen multimedia, bloquea el iPhone y envía este SMS real desde otro celular &mdash; no uses ▶):</strong>
               <button type="button" onclick="copyIosTestSms()" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-[10px] font-semibold text-emerald-200 shrink-0">Copiar SMS</button>
             </div>
             <code class="block text-white font-mono text-[10.5px] select-all">Bancolombia: recibiste una transferencia por $1.000 de PRUEBA IPHONE en tu cuenta *1234.</code>
