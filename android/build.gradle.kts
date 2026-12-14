@@ -1,8 +1,32 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application") version "8.7.2"
     kotlin("android") version "2.0.20"
     id("com.google.gms.google-services") version "4.4.2" apply false
 }
+
+// -----------------------------------------------------------------------------
+// Credenciales de firma release (NUNCA escritas en el código).
+// Prioridad: variables de entorno (CI) > android/keystore.properties (local, ignorado por git).
+// Plantilla: android/keystore.properties.example
+// -----------------------------------------------------------------------------
+val keystoreProps = Properties().apply {
+    val propsFile = file("keystore.properties")
+    if (propsFile.exists()) FileInputStream(propsFile).use { load(it) }
+}
+
+fun signingValue(envName: String, propName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(propName)?.trim()?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = file(signingValue("KEYSTORE_FILE", "storeFile") ?: "transferya-release.keystore")
+val releaseStorePassword = signingValue("KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("KEY_ALIAS", "keyAlias") ?: "transferya-sentinel"
+// PKCS12: la clave usa la misma contraseña del almacén salvo que se indique otra
+val releaseKeyPassword = signingValue("KEY_PASSWORD", "keyPassword") ?: releaseStorePassword
+val hasReleaseSigning = releaseStoreFile.exists() && !releaseStorePassword.isNullOrBlank()
 
 android {
     namespace = "com.transferya.sentinel"
@@ -20,12 +44,11 @@ android {
 
     signingConfigs {
         create("release") {
-            val keystoreFile = file("transferya-release.keystore")
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "7SRYEWT3U6xOLt9mOczHHy9e"
-                keyAlias = System.getenv("KEY_ALIAS") ?: "transferya-sentinel"
-                keyPassword = System.getenv("KEY_PASSWORD") ?: "7SRYEWT3U6xOLt9mOczHHy9e"
+            if (hasReleaseSigning) {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -37,9 +60,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            val releaseSigning = signingConfigs.findByName("release")
-            if (releaseSigning != null && file("transferya-release.keystore").exists()) {
-                signingConfig = releaseSigning
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                logger.warn(
+                    "⚠️ Release SIN FIRMA: falta transferya-release.keystore o la contraseña. " +
+                        "Crea android/keystore.properties (ver keystore.properties.example) o define KEYSTORE_PASSWORD."
+                )
             }
         }
         debug {
