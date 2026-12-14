@@ -456,6 +456,192 @@ describe('SupabaseRepository REST Adapter', () => {
 
       fetchSpy.mockRestore();
     });
+
+    it('debe evitar cancelación mutua en carrera concurrente Centinela + Gmail (caso Divanas 12/12 $17.000)', async () => {
+      const centinelaRow = {
+        id: '23f83421-0c77-4585-9080-47969a94c4b6',
+        device_id: 'dev_8ee014_caja_1',
+        amount: 17000,
+        sender_name: 'Maria Alejandra Nandar',
+        payment_reference: 'M24089321',
+        captured_at: 1797121377214,
+        received_at: 1797121379433,
+        created_at: '2026-12-13T00:22:59.622603+00:00',
+        status: 'PROCESSING',
+        raw_title: '890806',
+        raw_text: 'Nequi: Tu negocio DIVANAS recibio $17.000 de MARIA ALEJANDRA NANDAR el 12/12/2026 a las 07:22 p.m. a través de Bre-B',
+        wallet_package: 'com.nequi.MobileApp',
+      };
+      const gmailRow = {
+        id: 'e53b41a5-3308-4a55-9b39-6383b5f48b4b',
+        device_id: 'cloud_email_8ee014f0-3b8f-402d-8128-14c8e3e95027',
+        amount: 17000,
+        sender_name: 'Maria Alejandra Nandar',
+        payment_reference: 'BREB-9A94C4B6',
+        captured_at: 1797121378563,
+        received_at: 1797121379317,
+        created_at: '2026-12-13T00:22:59.669899+00:00',
+        status: 'PROCESSING',
+        raw_title: 'Detalle de tu venta por Bre-B',
+        raw_text: 'Venta exitosa por $ 17.000 Pagador: Maria Alejandra Nandar',
+        wallet_package: 'com.nequi.inbound.email',
+      };
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        // Llamada 1 (Centinela): devices -> ref query -> window query (ve a Gmail más tardío en PROCESSING)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ id: centinelaRow.device_id }, { id: gmailRow.device_id }],
+        } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [gmailRow] } as any)
+        // Llamada 2 (Gmail): devices -> ref query -> window query (ve a Centinela más temprano en PROCESSING)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ id: centinelaRow.device_id }, { id: gmailRow.device_id }],
+        } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [centinelaRow] } as any);
+
+      // Centinela (created_at .622603) gana y retorna null para continuar procesando
+      const dupForCentinela = await repository.findRecentDuplicatePayment({
+        merchantId: '8ee014f0-3b8f-402d-8128-14c8e3e95027',
+        amount: 17000,
+        capturedAt: centinelaRow.captured_at,
+        currentDeviceId: centinelaRow.device_id,
+        currentNotificationId: centinelaRow.id,
+        reference: 'M24089321',
+        senderName: 'Maria Alejandra Nandar',
+        rawTitle: centinelaRow.raw_title,
+        rawText: centinelaRow.raw_text,
+        currentCreatedAt: centinelaRow.created_at,
+        currentReceivedAt: centinelaRow.received_at,
+      });
+
+      // Gmail (created_at .669899) cede ante Centinela y lo retorna como duplicado
+      const dupForGmail = await repository.findRecentDuplicatePayment({
+        merchantId: '8ee014f0-3b8f-402d-8128-14c8e3e95027',
+        amount: 17000,
+        capturedAt: gmailRow.captured_at,
+        currentDeviceId: gmailRow.device_id,
+        currentNotificationId: gmailRow.id,
+        reference: 'M24089321',
+        senderName: 'Maria Alejandra Nandar',
+        rawTitle: gmailRow.raw_title,
+        rawText: gmailRow.raw_text,
+        currentCreatedAt: gmailRow.created_at,
+        currentReceivedAt: gmailRow.received_at,
+      });
+
+      expect(dupForCentinela).toBeNull();
+      expect(dupForGmail).not.toBeNull();
+      expect(dupForGmail?.id).toBe(centinelaRow.id);
+
+      fetchSpy.mockRestore();
+    });
+
+    it('debe detectar como duplicado un registro PROCESSED aunque tenga created_at posterior', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ id: 'dev_a' }, { id: 'cloud_email_m' }],
+        } as any)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [
+            {
+              id: 'later_processed',
+              device_id: 'cloud_email_m',
+              amount: 17000,
+              sender_name: 'Maria Alejandra Nandar',
+              payment_reference: 'M24089321',
+              captured_at: 1797121378563,
+              received_at: 1797121379317,
+              created_at: '2026-12-13T00:23:05.000000+00:00',
+              status: 'PROCESSED',
+              raw_title: 'Detalle de tu venta por Bre-B',
+              raw_text: 'Venta exitosa por $ 17.000',
+              wallet_package: 'com.nequi.inbound.email',
+            },
+          ],
+        } as any);
+
+      const dup = await repository.findRecentDuplicatePayment({
+        merchantId: 'm',
+        amount: 17000,
+        capturedAt: 1797121377214,
+        currentDeviceId: 'dev_a',
+        currentNotificationId: 'earlier_curr',
+        senderName: 'Maria Alejandra Nandar',
+        currentCreatedAt: '2026-12-13T00:22:59.000000+00:00',
+        currentReceivedAt: 1797121379000,
+      });
+
+      expect(dup?.id).toBe('later_processed');
+      fetchSpy.mockRestore();
+    });
+
+    it('debe extraer correctamente el monto vía parseBankingNotification para candidatos RECEIVED con amount=null y descartar egresos', async () => {
+      const baseTime = 1797121377214;
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ id: 'dev_8ee014_caja_1' }, { id: 'cloud_email_m' }],
+        } as any)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [
+            // Egreso que contiene $17.000 pero NO es ingreso -> debe ignorarse
+            {
+              id: 'egreso_received',
+              device_id: 'dev_8ee014_caja_1',
+              amount: null,
+              sender_name: null,
+              payment_reference: null,
+              captured_at: baseTime - 500,
+              received_at: baseTime - 400,
+              created_at: '2026-12-13T00:22:58.000000+00:00',
+              status: 'RECEIVED',
+              raw_title: 'Envío de plata exitoso',
+              raw_text: 'Enviaste $17.000 a Pedro Perez el 12/12/2026 a las 07:22 p.m.',
+              wallet_package: 'com.nequi.MobileApp',
+            },
+            // SMS RECEIVED con fecha/hora en el texto -> debe extraer 17000 (no concatenar 121220260722)
+            {
+              id: 'sms_received_real',
+              device_id: 'dev_8ee014_caja_1',
+              amount: null,
+              sender_name: null,
+              payment_reference: null,
+              captured_at: baseTime,
+              received_at: baseTime + 100,
+              created_at: '2026-12-13T00:22:59.100000+00:00',
+              status: 'RECEIVED',
+              raw_title: '890806',
+              raw_text: 'Nequi: Tu negocio DIVANAS recibio $17.000 de MARIA ALEJANDRA NANDAR el 12/12/2026 a las 07:22 p.m. a través de Bre-B - Vende mas con Nequi Negocios.',
+              wallet_package: 'com.nequi.MobileApp',
+            },
+          ],
+        } as any);
+
+      const dup = await repository.findRecentDuplicatePayment({
+        merchantId: 'm',
+        amount: 17000,
+        capturedAt: baseTime + 500,
+        currentDeviceId: 'cloud_email_m',
+        currentNotificationId: 'email_curr',
+        senderName: 'Maria Alejandra Nandar',
+        currentCreatedAt: '2026-12-13T00:22:59.500000+00:00',
+        currentReceivedAt: baseTime + 500,
+      });
+
+      expect(dup).not.toBeNull();
+      expect(dup?.id).toBe('sms_received_real');
+      fetchSpy.mockRestore();
+    });
   });
 });
 

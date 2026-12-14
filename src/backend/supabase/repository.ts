@@ -43,7 +43,8 @@ import {
   normalizeSenderForFingerprint,
   isUniqueBankTransactionReference,
 } from '../../domain/idempotency/fingerprint.js';
-import { cleanCopAmount } from '../../domain/parser/engine.js';
+import { shouldYieldToCandidateNotification } from '../../domain/idempotency/dedup-tiebreak.js';
+import { parseBankingNotification } from '../../domain/parser/engine.js';
 import type {
   CommissionRecord,
   CreateCommissionInput,
@@ -419,6 +420,7 @@ export class SupabaseRepository
       amount: r.amount ? Number(r.amount) : null,
       senderName: r.sender_name ?? null,
       paymentReference: r.payment_reference ?? null,
+      createdAt: r.created_at ?? undefined,
     };
   }
 
@@ -462,6 +464,8 @@ export class SupabaseRepository
     senderName?: string;
     rawTitle?: string;
     rawText?: string;
+    currentCreatedAt?: string | null;
+    currentReceivedAt?: number;
   }): Promise<{ id: string; deviceId?: string; capturedAt?: number; amount?: number; paymentReference?: string | null; senderName?: string | null } | null> {
     try {
       // 1. Obtener los IDs de todos los dispositivos de este comercio
@@ -486,7 +490,7 @@ export class SupabaseRepository
       if (isOfficialBankRef && params.reference) {
         const cleanRef = params.reference.trim().toUpperCase();
         const refRes = await fetch(
-          `${this.baseUrl}/rest/v1/captured_notifications?device_id=in.(${deviceIdInFilter})&status=in.(PROCESSED,PROCESSING,RECEIVED)&payment_reference=eq.${encodeURIComponent(cleanRef)}&select=id,device_id,amount,sender_name,payment_reference,captured_at,raw_title,raw_text,wallet_package&limit=5`,
+          `${this.baseUrl}/rest/v1/captured_notifications?device_id=in.(${deviceIdInFilter})&status=in.(PROCESSED,PROCESSING,RECEIVED)&payment_reference=eq.${encodeURIComponent(cleanRef)}&select=id,device_id,amount,sender_name,payment_reference,captured_at,raw_title,raw_text,wallet_package,status,created_at,received_at&limit=5`,
           { headers: this.headers }
         );
         if (refRes.ok) {
@@ -496,6 +500,23 @@ export class SupabaseRepository
             if (!deviceIds.has(row.device_id)) continue;
             const rowAmount = row.amount != null ? Number(row.amount) : params.amount;
             if (rowAmount === params.amount) {
+              if (
+                !shouldYieldToCandidateNotification(
+                  {
+                    id: row.id,
+                    status: row.status,
+                    createdAt: row.created_at ?? null,
+                    receivedAt: row.received_at != null ? Number(row.received_at) : null,
+                  },
+                  {
+                    id: params.currentNotificationId,
+                    createdAt: params.currentCreatedAt ?? null,
+                    receivedAt: params.currentReceivedAt ?? null,
+                  },
+                )
+              ) {
+                continue;
+              }
               return {
                 id: row.id,
                 deviceId: row.device_id,
@@ -514,7 +535,7 @@ export class SupabaseRepository
       const windowStart = Math.max(0, params.capturedAt - 180_000);
       const windowEnd = params.capturedAt + 180_000;
       const notifRes = await fetch(
-        `${this.baseUrl}/rest/v1/captured_notifications?device_id=in.(${deviceIdInFilter})&status=in.(PROCESSED,PROCESSING,RECEIVED)&or=(amount.eq.${params.amount},amount.is.null)&captured_at=gte.${windowStart}&captured_at=lte.${windowEnd}&select=id,device_id,amount,sender_name,payment_reference,captured_at,raw_title,raw_text,wallet_package&order=captured_at.desc&limit=25`,
+        `${this.baseUrl}/rest/v1/captured_notifications?device_id=in.(${deviceIdInFilter})&status=in.(PROCESSED,PROCESSING,RECEIVED)&or=(amount.eq.${params.amount},amount.is.null)&captured_at=gte.${windowStart}&captured_at=lte.${windowEnd}&select=id,device_id,amount,sender_name,payment_reference,captured_at,raw_title,raw_text,wallet_package,status,created_at,received_at&order=captured_at.desc&limit=25`,
         { headers: this.headers }
       );
       if (!notifRes.ok) return null;
@@ -543,13 +564,39 @@ export class SupabaseRepository
         if (!deviceIds.has(row.device_id)) continue;
 
         let rowAmount = row.amount != null ? Number(row.amount) : null;
+        let parsedRowSender: string | undefined;
         if (rowAmount == null && row.raw_text) {
           try {
-            const parsedCop = cleanCopAmount(row.raw_text);
-            if (parsedCop > 0) rowAmount = parsedCop;
+            const parsed = parseBankingNotification(
+              row.raw_text,
+              row.raw_title || '',
+              row.wallet_package || undefined,
+            );
+            if (parsed.success && parsed.payment.amount > 0) {
+              rowAmount = parsed.payment.amount;
+              parsedRowSender = parsed.payment.senderName;
+            }
           } catch {}
         }
         if (rowAmount !== params.amount) continue;
+
+        if (
+          !shouldYieldToCandidateNotification(
+            {
+              id: row.id,
+              status: row.status,
+              createdAt: row.created_at ?? null,
+              receivedAt: row.received_at != null ? Number(row.received_at) : null,
+            },
+            {
+              id: params.currentNotificationId,
+              createdAt: params.currentCreatedAt ?? null,
+              receivedAt: params.currentReceivedAt ?? null,
+            },
+          )
+        ) {
+          continue;
+        }
 
         // Criterio 1: Misma referencia bancaria explícita de la entidad financiera
         if (
@@ -572,8 +619,9 @@ export class SupabaseRepository
         const timeDiff = Math.abs(rowTime - params.capturedAt);
 
         let rowSender = '';
+        const effectiveRowSender = row.sender_name || parsedRowSender || '';
         try {
-          if (row.sender_name) rowSender = normalizeSenderForFingerprint(row.sender_name);
+          if (effectiveRowSender) rowSender = normalizeSenderForFingerprint(effectiveRowSender);
         } catch {}
 
         const isCompatibleSender =
