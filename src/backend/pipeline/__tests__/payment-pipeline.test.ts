@@ -60,7 +60,10 @@ class InMemoryPipelineNotificationRepository
     reference?: string | null;
     senderName?: string;
     rawTitle?: string;
-  }): Promise<{ id: string; deviceId?: string; capturedAt?: number; amount?: number; paymentReference?: string | null } | null> {
+    rawText?: string;
+    currentCreatedAt?: string | null;
+    currentReceivedAt?: number;
+  }): Promise<{ id: string; deviceId?: string; capturedAt?: number; amount?: number; paymentReference?: string | null; senderName?: string | null } | null> {
     for (const [id, notif] of this.notifications.entries()) {
       if (id === params.currentNotificationId) continue;
       if (notif.status !== 'PROCESSED' && notif.status !== 'PROCESSING') continue;
@@ -84,6 +87,7 @@ class InMemoryPipelineNotificationRepository
           capturedAt: notif.capturedAt,
           amount: notif.amount ?? undefined,
           paymentReference: notif.paymentReference,
+          senderName: notif.senderName ?? null,
         };
       }
 
@@ -99,6 +103,7 @@ class InMemoryPipelineNotificationRepository
           capturedAt: notif.capturedAt,
           amount: notif.amount ?? undefined,
           paymentReference: notif.paymentReference,
+          senderName: notif.senderName ?? null,
         };
       }
     }
@@ -1348,6 +1353,67 @@ describe('Orquestador de Procesamiento de Pagos y Despacho WhatsApp (Ticket 12)'
       const result = await pipeline.processCapturedNotification('notif_stale_10m_valid');
       expect(result.status).toBe('PROCESSED');
       expect(mockWhatsappClient.sendPaymentAlert).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Desempate y enriquecimiento de referencia oficial en duplicados multicanal', () => {
+    it('debe pasar currentCreatedAt y currentReceivedAt a findRecentDuplicatePayment y enriquecer el ganador con la referencia bancaria oficial sin tocar su status', async () => {
+      const cloudDeviceId = `cloud_email_${merchant.id}`;
+      routingRepo.registerDeviceMerchant(cloudDeviceId, merchant);
+
+      const winnerSms: StoredNotificationRecord & { id: string } = {
+        id: 'notif_sms_winner_breb',
+        deviceId,
+        walletPackage: 'com.nequi.MobileApp',
+        rawTitle: '890806',
+        rawText: 'Nequi: Tu negocio DIVANAS recibio $17.000 de MARIA ALEJANDRA NANDAR el 12/12/2026 a las 07:22 p.m. a través de Bre-B',
+        capturedAt: now,
+        dispatchedAt: now + 100,
+        receivedAt: now + 150,
+        latencyMs: 150,
+        isStale: false,
+        status: 'PROCESSED',
+        amount: 17000,
+        senderName: 'Transferencia Bre-B',
+        paymentReference: 'BREB-NERBREB1',
+        createdAt: '2026-12-13T00:22:59.622603+00:00',
+      };
+
+      const loserEmail: StoredNotificationRecord & { id: string } = {
+        id: 'notif_email_loser_ref',
+        deviceId: cloudDeviceId,
+        walletPackage: 'com.nequi.inbound.email',
+        rawTitle: 'Detalle de tu venta por Bre-B',
+        rawText: 'Venta exitosa por $ 17.000\nMonto: $ 17.000\nPagador: Maria Alejandra Nandar\nReferencia: M24089321',
+        capturedAt: now + 47,
+        dispatchedAt: now + 200,
+        receivedAt: now + 220,
+        latencyMs: 173,
+        isStale: false,
+        status: 'RECEIVED',
+        createdAt: '2026-12-13T00:22:59.669899+00:00',
+      };
+
+      notificationRepo.seed(winnerSms);
+      notificationRepo.seed(loserEmail);
+
+      const findDupSpy = vi.spyOn(notificationRepo, 'findRecentDuplicatePayment');
+
+      const res = await pipeline.processCapturedNotification(loserEmail.id);
+      expect(res.status).toBe('DUPLICATE_PAYMENT');
+
+      expect(findDupSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          currentCreatedAt: loserEmail.createdAt,
+          currentReceivedAt: loserEmail.receivedAt,
+        }),
+      );
+
+      // El ganador debe quedar enriquecido con el nombre real y la referencia bancaria oficial M24089321, manteniendo status PROCESSED
+      const updatedWinner = await notificationRepo.getNotificationById(winnerSms.id);
+      expect(updatedWinner?.status).toBe('PROCESSED');
+      expect(updatedWinner?.senderName).toBe('Maria Alejandra Nandar');
+      expect(updatedWinner?.paymentReference).toBe('M24089321');
     });
   });
 });

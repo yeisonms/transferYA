@@ -296,10 +296,14 @@ export class PaymentProcessingPipeline {
           senderName: receipt.senderName,
           rawTitle: notification.rawTitle,
           rawText: notification.rawText,
+          currentCreatedAt: notification.createdAt ?? null,
+          currentReceivedAt: notification.receivedAt,
         });
 
         if (recentDup) {
-          const canonicalRef = recentDup.paymentReference || finalReference;
+          const canonicalRef = isOfficialUniqueRef
+            ? finalReference
+            : (recentDup.paymentReference || finalReference);
           await this.deps.notificationRepository.updateNotification(
             notificationId,
             {
@@ -311,17 +315,25 @@ export class PaymentProcessingPipeline {
             },
           );
 
-          // Si el registro original tenía nombre genérico 'Transferencia Bre-B' y el nuevo tiene nombre real,
-          // enriquecer ÚNICAMENTE senderName (sin sobrescribir status para evitar condiciones de carrera con PROCESSING)
+          // Si el registro original tenía nombre genérico 'Transferencia Bre-B' o carecía de referencia bancaria oficial,
+          // enriquecer ÚNICAMENTE esos metadatos (sin sobrescribir status para evitar condiciones de carrera con PROCESSING)
+          const enrichPatch: { senderName?: string; paymentReference?: string } = {};
           if (
             recentDup.senderName === 'Transferencia Bre-B' &&
             receipt.senderName &&
             receipt.senderName !== 'Transferencia Bre-B'
           ) {
+            enrichPatch.senderName = receipt.senderName;
+          }
+          if (
+            isOfficialUniqueRef &&
+            !isUniqueBankTransactionReference(recentDup.paymentReference)
+          ) {
+            enrichPatch.paymentReference = finalReference;
+          }
+          if (Object.keys(enrichPatch).length > 0) {
             try {
-              await this.deps.notificationRepository.updateNotification(recentDup.id, {
-                senderName: receipt.senderName,
-              });
+              await this.deps.notificationRepository.updateNotification(recentDup.id, enrichPatch);
             } catch { }
           }
 

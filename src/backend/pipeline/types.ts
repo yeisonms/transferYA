@@ -84,6 +84,8 @@ export interface IPipelineNotificationRepository {
     senderName?: string;
     rawTitle?: string;
     rawText?: string;
+    currentCreatedAt?: string | null;
+    currentReceivedAt?: number;
   }): Promise<{ id: string; deviceId?: string; capturedAt?: number; amount?: number; paymentReference?: string | null; senderName?: string | null } | null>;
 }
 

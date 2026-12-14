@@ -30,6 +30,11 @@ import com.transferya.sentinel.dispatcher.AndroidConnectivityProvider
 import com.transferya.sentinel.dispatcher.DispatchResult
 import com.transferya.sentinel.dispatcher.NativeSentinelHttpClient
 import com.transferya.sentinel.dispatcher.NotificationDispatcher
+import com.transferya.sentinel.diagnostics.AndroidDeviceHealthProbe
+import com.transferya.sentinel.diagnostics.DeviceHealthAdvisor
+import com.transferya.sentinel.diagnostics.DeviceHealthIssue
+import com.transferya.sentinel.diagnostics.DeviceSettingsNavigator
+import com.transferya.sentinel.diagnostics.HealthSeverity
 import com.transferya.sentinel.onboarding.*
 import com.transferya.sentinel.service.FcmTokenInitializer
 import com.transferya.sentinel.service.SentinelForegroundService
@@ -111,6 +116,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var notifStatusBadge: TextView
     private lateinit var listenerStatusBadge: TextView
     private lateinit var batteryStatusBadge: TextView
+
+    // Card 3b: Diagnóstico del celular (solo informativo, no toca el pipeline de voz)
+    private lateinit var healthCard: LinearLayout
+    private lateinit var healthIssuesContainer: LinearLayout
+    private lateinit var healthProbe: AndroidDeviceHealthProbe
 
     // Acciones y botones
     private lateinit var simulateButton: Button
@@ -866,14 +876,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dpToPx(10f), 0, dpToPx(6f))
             isClickable = true
             setOnClickListener {
-                try {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = android.net.Uri.fromParts("package", packageName, null)
-                    }
-                    startActivity(intent)
-                } catch (_: Exception) {
-                    startActivity(Intent(Settings.ACTION_SETTINGS))
-                }
+                onBatteryUnrestrictedClicked()
             }
         }
         val batteryLabel = TextView(this).apply {
@@ -893,6 +896,43 @@ class MainActivity : AppCompatActivity() {
         sysStatusCard.addView(batteryRow)
 
         operationalContainer.addView(sysStatusCard)
+
+        // -------------------------------------------------------------
+        // TARJETA: Diagnóstico del celular (Samsung One UI / Android 14-16)
+        // Oculta cuando todo está bien en celulares no Samsung.
+        // -------------------------------------------------------------
+        healthProbe = AndroidDeviceHealthProbe(this)
+        healthCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dpToPx(18f)
+            }
+            background = createRoundedDrawable(
+                bgColor = Color.parseColor("#152237"),
+                cornerRadiusDp = 14f,
+                strokeColor = Color.parseColor("#1E314F"),
+                strokeWidthDp = 1f
+            )
+            val pad = dpToPx(16f)
+            setPadding(pad, pad, pad, pad)
+            visibility = View.GONE
+        }
+        val healthTitle = TextView(this).apply {
+            text = "🩺  Diagnóstico de este celular"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, dpToPx(8f))
+        }
+        healthCard.addView(healthTitle)
+        healthIssuesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        healthCard.addView(healthIssuesContainer)
+        operationalContainer.addView(healthCard)
 
         // -------------------------------------------------------------
         // TARJETA DE AUDIO: Alertas Sonoras y Voz TTS (Fase 1 - Soundbox)
@@ -1043,20 +1083,7 @@ class MainActivity : AppCompatActivity() {
                 topMargin = dpToPx(8f)
             }
             setOnClickListener {
-                try {
-                    val intent = Intent(
-                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.fromParts("package", packageName, null)
-                    )
-                    startActivity(intent)
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Toca Batería → Sin restricciones",
-                        Toast.LENGTH_LONG
-                    ).show()
-                } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "Abre Ajustes → Aplicaciones → TransferYA Centinela → Batería", Toast.LENGTH_LONG).show()
-                }
+                onBatteryUnrestrictedClicked()
             }
         }
         audioCard.addView(batteryUnrestrictedButton)
@@ -1411,6 +1438,140 @@ class MainActivity : AppCompatActivity() {
             batteryStatusBadge.text = "⚠️ Requerido"
             batteryStatusBadge.setTextColor(Color.parseColor("#F59E0B"))
         }
+
+        renderDeviceHealth()
+    }
+
+    /**
+     * Botón "Batería sin restricciones":
+     * 1. Si la app sigue optimizada -> diálogo nativo de Android (en Samsung queda "Sin restricciones").
+     * 2. Si ya está permitida y es Samsung -> guía de "Apps en suspensión" (no detectable por API).
+     * 3. Resto de celulares -> Info de la app (comportamiento anterior).
+     */
+    private fun onBatteryUnrestrictedClicked() {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val isIgnoringBattery = try {
+            powerManager?.isIgnoringBatteryOptimizations(packageName) ?: true
+        } catch (_: Exception) {
+            true
+        }
+        when {
+            !isIgnoringBattery -> DeviceSettingsNavigator.requestBatteryUnrestricted(this)
+            healthProbe.isSamsung() -> showSamsungBatteryGuide()
+            else -> {
+                DeviceSettingsNavigator.openAppDetails(this)
+                Toast.makeText(this, "Toca Batería → Sin restricciones", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun renderDeviceHealth() {
+        if (!::healthCard.isInitialized) return
+        val isSamsung = healthProbe.isSamsung()
+        val issues = try {
+            DeviceHealthAdvisor.evaluate(healthProbe.snapshot())
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        healthIssuesContainer.removeAllViews()
+        if (issues.isEmpty() && !isSamsung) {
+            healthCard.visibility = View.GONE
+            return
+        }
+        healthCard.visibility = View.VISIBLE
+
+        if (issues.isEmpty()) {
+            healthIssuesContainer.addView(TextView(this).apply {
+                text = "✓ No se detectaron bloqueos. Revisa la guía Samsung si la voz falla con la pantalla apagada."
+                textSize = 12f
+                setTextColor(Color.parseColor("#20D6BA"))
+                setPadding(0, 0, 0, dpToPx(8f))
+            })
+        } else {
+            issues.forEach { healthIssuesContainer.addView(buildHealthIssueRow(it)) }
+        }
+
+        if (isSamsung) {
+            healthIssuesContainer.addView(Button(this).apply {
+                text = "📋 Guía Samsung Galaxy (apps en suspensión)"
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#38BDF8"))
+                background = createRoundedDrawable(
+                    bgColor = Color.parseColor("#0F1A2D"),
+                    cornerRadiusDp = 10f,
+                    strokeColor = Color.parseColor("#1A2B47"),
+                    strokeWidthDp = 1f
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dpToPx(42f)
+                ).apply {
+                    topMargin = dpToPx(6f)
+                }
+                setOnClickListener { showSamsungBatteryGuide() }
+            })
+        }
+    }
+
+    private fun buildHealthIssueRow(issue: DeviceHealthIssue): View {
+        val isCritical = issue.severity == HealthSeverity.CRITICAL
+        val accent = Color.parseColor(if (isCritical) "#EF4444" else "#F59E0B")
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dpToPx(6f), 0, dpToPx(10f))
+        }
+        row.addView(TextView(this).apply {
+            text = (if (isCritical) "🔴 " else "⚠️ ") + issue.title
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
+        })
+        row.addView(TextView(this).apply {
+            text = issue.detail
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, dpToPx(2f), 0, dpToPx(6f))
+        })
+        row.addView(Button(this).apply {
+            text = issue.fixLabel
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
+            background = createRoundedDrawable(
+                bgColor = Color.parseColor(if (isCritical) "#2A1215" else "#281F0E"),
+                cornerRadiusDp = 10f,
+                strokeColor = accent,
+                strokeWidthDp = 1f
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dpToPx(38f)
+            )
+            setOnClickListener { DeviceSettingsNavigator.perform(this@MainActivity, issue.action) }
+        })
+        return row
+    }
+
+    private fun showSamsungBatteryGuide() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("📋 Samsung Galaxy: que Centinela nunca se duerma")
+            .setMessage(
+                "Samsung puede dormir la app aunque la batería diga 'Sin restricciones'. Revisa:\n\n" +
+                "1️⃣ Ajustes → Batería → Límites de uso en segundo plano:\n" +
+                "   • Desactiva 'Poner apps no usadas en suspensión'.\n" +
+                "   • Quita Centinela, Nequi y DaviPlata de 'Apps en suspensión' y 'Apps en suspensión profunda'.\n" +
+                "   • Agrégalas a 'Apps que nunca se suspenden'.\n\n" +
+                "2️⃣ Info de la app → Batería → 'Sin restricciones' (también en Nequi y DaviPlata).\n\n" +
+                "3️⃣ En Recientes, toca el ícono de Centinela → 'Mantener abierta'.\n\n" +
+                "4️⃣ Ajustes → Sonidos y vibración → desactiva 'Sonido de app independiente' y desconecta Buds/parlantes Bluetooth.\n\n" +
+                "5️⃣ Administración general → Salida de texto a voz → motor 'Google' en Español."
+            )
+            .setPositiveButton("Abrir Batería") { _, _ -> DeviceSettingsNavigator.openSamsungDeviceCareBattery(this) }
+            .setNeutralButton("Texto a voz") { _, _ -> DeviceSettingsNavigator.openTtsSettings(this) }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
     private fun renderCommercialLock(subStatus: String) {

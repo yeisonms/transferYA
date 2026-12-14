@@ -47,3 +47,10 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 *.swp
+
+# Artefactos de publicación Play Store (no versionar binarios)
+*.aab
+android/release/
+
+# Credenciales locales de firma Android (ver android/keystore.properties.example)
+android/keystore.properties

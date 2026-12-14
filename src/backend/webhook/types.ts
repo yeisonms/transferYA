@@ -31,6 +31,7 @@ export interface StoredNotificationRecord {
   paymentReference?: string | null;
   whatsappMessageIds?: string[];
   failureReason?: string;
+  createdAt?: string;
 }
 
 /**

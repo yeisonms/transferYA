@@ -5079,6 +5079,108 @@
     </div>
   </div>
 
+  <!-- ================================================================== -->
+  <!-- MODAL: AJUSTAR DÍAS / VIGENCIA MANUALMENTE (SUPER-ADMIN)           -->
+  <!-- ================================================================== -->
+  <div id="adminDaysModal"
+    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div
+      class="bg-ty-surface-low border border-ty-amber/40 rounded-2xl max-w-md w-full p-6 space-y-4 relative shadow-2xl my-auto">
+      <button onclick="closeAdminDaysModal()"
+        class="absolute top-4 right-4 text-ty-muted hover:text-white p-1 rounded-lg bg-ty-surface">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <div>
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-ty-amber"></span>
+          <span>Ajustar Vigencia / Días Manualmente</span>
+        </h3>
+        <p class="text-xs text-ty-muted mt-1" id="adminDaysModalStoreName">Comercio</p>
+        <p class="text-[11px] font-mono text-ty-cyan mt-1" id="adminDaysModalCurrentInfo"></p>
+      </div>
+
+      <!-- Selector de Modo -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-ty-surface border border-ty-border">
+        <button type="button" id="adminDaysModeSetBtn" onclick="setAdminDaysMode('SET_REMAINING_DAYS')"
+          class="py-2 px-2.5 rounded-lg text-xs font-mono font-bold transition-all bg-ty-amber text-black">
+          Fijar días exactos
+        </button>
+        <button type="button" id="adminDaysModeDeltaBtn" onclick="setAdminDaysMode('ADD_DELTA_DAYS')"
+          class="py-2 px-2.5 rounded-lg text-xs font-mono font-bold transition-all text-ty-muted hover:text-white">
+          Sumar / Restar (+/-)
+        </button>
+      </div>
+
+      <!-- Panel: Fijar días exactos desde hoy -->
+      <div id="adminDaysSetPanel" class="space-y-2.5">
+        <div class="space-y-1">
+          <label class="text-[11px] font-mono text-ty-muted uppercase font-bold">Nuevos días restantes (desde hoy)</label>
+          <input type="number" min="0" max="3650" step="1" id="adminDaysExactInput" oninput="updateAdminDaysPreview()"
+            placeholder="Ej: 30"
+            class="w-full bg-ty-surface border border-ty-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-white focus:border-ty-amber focus:ring-0" />
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="applyQuickAdminDaysValue(0)" class="px-2 py-1 rounded-lg bg-ty-rose/15 border border-ty-rose/40 hover:bg-ty-rose hover:text-white text-ty-rose text-[11px] font-mono font-bold transition-all">0d (Vencer)</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(7)" class="px-2 py-1 rounded-lg bg-ty-surface border border-ty-border hover:border-ty-amber text-xs font-mono text-white transition-all">7d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(15)" class="px-2 py-1 rounded-lg bg-ty-surface border border-ty-border hover:border-ty-amber text-xs font-mono text-white transition-all">15d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(30)" class="px-2 py-1 rounded-lg bg-ty-surface border border-ty-border hover:border-ty-amber text-xs font-mono text-white transition-all">30d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(60)" class="px-2 py-1 rounded-lg bg-ty-surface border border-ty-border hover:border-ty-amber text-xs font-mono text-white transition-all">60d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(90)" class="px-2 py-1 rounded-lg bg-ty-surface border border-ty-border hover:border-ty-amber text-xs font-mono text-white transition-all">90d</button>
+        </div>
+      </div>
+
+      <!-- Panel: Sumar o Restar días al corte actual -->
+      <div id="adminDaysDeltaPanel" class="hidden space-y-2.5">
+        <div class="space-y-1">
+          <label class="text-[11px] font-mono text-ty-muted uppercase font-bold">Días a sumar (+) o restar (-)</label>
+          <input type="number" min="-3650" max="3650" step="1" id="adminDaysDeltaInput" oninput="updateAdminDaysPreview()"
+            placeholder="Ej: -7 ó +5"
+            class="w-full bg-ty-surface border border-ty-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-white focus:border-ty-amber focus:ring-0" />
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="applyQuickAdminDaysValue(-17)" class="px-2 py-1 rounded-lg bg-ty-rose/15 border border-ty-rose/40 hover:bg-ty-rose hover:text-white text-ty-rose text-[11px] font-mono font-bold transition-all">-17d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(-10)" class="px-2 py-1 rounded-lg bg-ty-rose/15 border border-ty-rose/40 hover:bg-ty-rose hover:text-white text-ty-rose text-[11px] font-mono font-bold transition-all">-10d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(-7)" class="px-2 py-1 rounded-lg bg-ty-rose/15 border border-ty-rose/40 hover:bg-ty-rose hover:text-white text-ty-rose text-[11px] font-mono font-bold transition-all">-7d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(-1)" class="px-2 py-1 rounded-lg bg-ty-rose/15 border border-ty-rose/40 hover:bg-ty-rose hover:text-white text-ty-rose text-[11px] font-mono font-bold transition-all">-1d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(5)" class="px-2 py-1 rounded-lg bg-ty-emerald/15 border border-ty-emerald/40 hover:bg-ty-emerald hover:text-black text-ty-emerald text-[11px] font-mono font-bold transition-all">+5d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(10)" class="px-2 py-1 rounded-lg bg-ty-emerald/15 border border-ty-emerald/40 hover:bg-ty-emerald hover:text-black text-ty-emerald text-[11px] font-mono font-bold transition-all">+10d</button>
+          <button type="button" onclick="applyQuickAdminDaysValue(15)" class="px-2 py-1 rounded-lg bg-ty-emerald/15 border border-ty-emerald/40 hover:bg-ty-emerald hover:text-black text-ty-emerald text-[11px] font-mono font-bold transition-all">+15d</button>
+        </div>
+      </div>
+
+      <!-- Estado resultante -->
+      <div class="space-y-1.5">
+        <label class="text-[11px] font-mono text-ty-muted uppercase font-bold">Estado de suscripción resultante</label>
+        <select id="adminDaysTargetStatus" onchange="updateAdminDaysPreview()"
+          class="w-full bg-ty-surface border border-ty-border rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-ty-amber focus:ring-0">
+          <option value="KEEP">Mantener estado actual (o Pro Activo si venció)</option>
+          <option value="ACTIVE">PRO ACTIVO (ACTIVE)</option>
+          <option value="TRIAL">TRIAL (Prueba gratuita)</option>
+        </select>
+      </div>
+
+      <!-- Vista previa -->
+      <div id="adminDaysModalPreview"
+        class="p-3 rounded-xl bg-ty-surface border border-ty-border text-[11px] font-mono text-ty-muted leading-relaxed">
+      </div>
+
+      <!-- Botones -->
+      <div class="flex items-center gap-2 pt-1">
+        <button onclick="closeAdminDaysModal()"
+          class="flex-1 py-2 rounded-xl bg-ty-surface border border-ty-border text-xs font-mono text-ty-muted hover:text-white transition-all">
+          Cancelar
+        </button>
+        <button onclick="saveAdminDaysModal()" id="adminDaysModalSaveBtn"
+          class="flex-1 py-2 rounded-xl bg-ty-amber hover:brightness-110 text-black font-bold font-mono text-xs uppercase transition-all shadow-sm">
+          ✓ Aplicar Ajuste
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: REGISTRAR INGRESO / EGRESO MANUAL (CONTABILIDAD SUPER-ADMIN) -->
   <div id="adminLedgerModal"
     class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
@@ -8568,6 +8670,68 @@
         const amtText = isBreB
           ? "VALOR OCULTO"
           : (tx.amount ? `${countable ? "+ " : ""}$ ${Number(tx.amount).toLocaleString("es-CO")}` : "--");
+        const isCloud = tx.device_id?.startsWith("cloud_email_") || tx.wallet_package === "com.nequi.inbound.email" || tx.wallet_package === "com.bancolombia.inbound.email";
+        const boxLabel = isCloud ? "✉️ Respaldo Gmail" : getDeviceLabel(tx.device_id);
+        const anim = highlightId && tx.id === highlightId ? "animate-payment-in" : "";
+        const timeLabel = getColombiaDateTimeLabel(getTxTimestamp(tx));
+
+        return `
+          <tr onclick="openTransactionDrawer('${escapeHtml(tx.id)}')" 
+              class="cursor-pointer hover:bg-ty-surface/80 transition-colors group ${anim}"
+              title="Haz clic para ver el detalle y comprobante completo">
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full ${avatarBg} flex items-center justify-center font-bold text-xs shrink-0">
+                  ${avatarLetter}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-bold text-white text-sm group-hover:text-ty-emerald transition-colors truncate">
+                    ${escapeHtml(tx.sender_name || tx.raw_title || "Transferencia")}
+                  </div>
+                  <div class="text-[11px] text-ty-muted truncate">
+                    ${escapeHtml(wallet)} • ${escapeHtml(boxLabel)} • ${timeLabel}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3.5 px-4 font-mono text-xs text-ty-muted whitespace-nowrap hidden lg:table-cell">
+              ${tx.payment_reference ? `<span class="bg-slate-200/80 dark:bg-black/30 border border-slate-300 dark:border-ty-border px-2 py-0.5 rounded text-[11px] text-slate-800 dark:text-slate-300 font-bold">${escapeHtml(tx.payment_reference)}</span>` : `<span class="text-ty-muted/60">—</span>`}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              ${getStatusBadgeHtml(tx)}
+            </td>
+            <td class="py-3.5 px-4 text-right tabular-nums whitespace-nowrap">
+              <span class="text-base font-extrabold ${isBreB ? "text-amber-400 text-xs sm:text-sm font-bold" : (countable ? "text-ty-emerald" : "text-ty-muted line-through")}">
+                ${amtText}
+              </span>
+              <span class="text-[10px] ${isBreB ? "text-amber-400/80 font-sans" : "text-ty-muted font-mono"} block">
+                ${isBreB ? "Ver app DaviPlata" : "COP"}
+              </span>
+            </td>
+            <td class="py-3.5 px-3 text-right whitespace-nowrap text-ty-muted group-hover:text-white transition-colors">
+              <svg class="w-4 h-4 inline-block group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      mobileList.innerHTML = filteredTransactions.map((tx) => {
+        const wallet = detectWallet(tx);
+        const isBancolombia = wallet === "BANCOLOMBIA";
+        const isNequi = wallet === "NEQUI";
+        const isBreB = isDaviplataBreB(tx);
+        const avatarBg = isBancolombia
+          ? "bg-[#FDDA24]/15 text-[#D4A017] dark:text-[#FDDA24] border border-[#FDDA24]/30"
+          : isNequi
+          ? "bg-[#DA0081]/15 text-[#E10098] border border-[#DA0081]/30"
+          : "bg-[#ED1C24]/15 text-[#ED1C24] border border-[#ED1C24]/30";
+        const avatarLetter = isBancolombia ? "B" : isNequi ? "N" : "D";
+        const countable = isCountableMoney(tx);
+        const amtText = isBreB
+          ? "VALOR OCULTO"
+          : (tx.amount ? `$ ${Number(tx.amount).toLocaleString("es-CO")} COP` : "--");
         const isCloud = tx.device_id?.startsWith("cloud_email_") || tx.wallet_package === "com.nequi.inbound.email" || tx.wallet_package === "com.bancolombia.inbound.email";
         const boxLabel = isCloud ? "✉️ Respaldo Gmail" : getDeviceLabel(tx.device_id);
         const anim = highlightId && tx.id === highlightId ? "animate-payment-in" : "";
@@ -12398,11 +12562,16 @@
             </div>
 
             <!-- Vigencia -->
-            <div class="md:col-span-2 text-xs font-mono space-y-0.5">
+            <div class="md:col-span-2 text-xs font-mono space-y-1">
               <div class="${m.remainingDays > 0 ? "text-white" : "text-ty-rose font-bold"}">
                 ${m.remainingDays > 0 ? `${m.remainingDays} días restantes` : "Vencido"}
               </div>
               <div class="text-[10px] text-ty-muted">Corte: ${endsDateStr}</div>
+              <button type="button" onclick="openAdminDaysModal('${m.id}')"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ty-amber/10 border border-ty-amber/35 hover:bg-ty-amber hover:text-black text-ty-amber text-[10px] font-mono font-bold transition-all"
+                title="Corregir, sumar o restar días manualmente sin afectar Contabilidad">
+                <span>✏️ Ajustar días</span>
+              </button>
             </div>
 
             <!-- Acciones -->
@@ -12995,6 +13164,207 @@
         if (saveBtn) {
           saveBtn.disabled = false;
           saveBtn.textContent = "✓ Guardar y Activar";
+        }
+      }
+    }
+
+    // =========================================================================
+    // MODAL: AJUSTE MANUAL DE DÍAS / VIGENCIA (SUPER-ADMIN)
+    // =========================================================================
+    let adminEditingDaysMerchantId = null;
+    let adminDaysAdjustMode = "SET_REMAINING_DAYS";
+
+    function openAdminDaysModal(merchantId) {
+      const merchantObj = adminMerchants.find((m) => m.id === merchantId);
+      if (!merchantObj) return;
+
+      adminEditingDaysMerchantId = merchantId;
+      document.getElementById("adminDaysModalStoreName").textContent = merchantObj.name || "Comercio";
+
+      const curDays = Number(merchantObj.remainingDays || 0);
+      const endsStr = merchantObj.subscriptionEndsAt
+        ? new Date(merchantObj.subscriptionEndsAt).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" })
+        : "Sin fecha";
+      const curStatusLabel = getAdminStatusBadge(merchantObj.effectiveSubscriptionStatus).label;
+      document.getElementById("adminDaysModalCurrentInfo").textContent =
+        `Actual: ${curDays > 0 ? curDays + " días restantes" : "Vencido"} · Corte: ${endsStr} · ${curStatusLabel}`;
+
+      const exactInput = document.getElementById("adminDaysExactInput");
+      if (exactInput) exactInput.value = String(curDays > 0 ? curDays : 30);
+
+      const deltaInput = document.getElementById("adminDaysDeltaInput");
+      if (deltaInput) deltaInput.value = "-7";
+
+      const statusSel = document.getElementById("adminDaysTargetStatus");
+      if (statusSel) statusSel.value = "KEEP";
+
+      setAdminDaysMode("SET_REMAINING_DAYS");
+      document.getElementById("adminDaysModal")?.classList.remove("hidden");
+    }
+
+    function closeAdminDaysModal() {
+      adminEditingDaysMerchantId = null;
+      document.getElementById("adminDaysModal")?.classList.add("hidden");
+    }
+
+    function setAdminDaysMode(mode) {
+      adminDaysAdjustMode = mode === "ADD_DELTA_DAYS" ? "ADD_DELTA_DAYS" : "SET_REMAINING_DAYS";
+      const isSet = adminDaysAdjustMode === "SET_REMAINING_DAYS";
+
+      const setBtn = document.getElementById("adminDaysModeSetBtn");
+      const deltaBtn = document.getElementById("adminDaysModeDeltaBtn");
+      if (setBtn) {
+        setBtn.className = isSet
+          ? "py-2 px-2.5 rounded-lg text-xs font-mono font-bold transition-all bg-ty-amber text-black"
+          : "py-2 px-2.5 rounded-lg text-xs font-mono font-bold transition-all text-ty-muted hover:text-white";
+      }
+      if (deltaBtn) {
+        deltaBtn.className = !isSet
+          ? "py-2 px-2.5 rounded-lg text-xs font-mono font-bold transition-all bg-ty-amber text-black"
+          : "py-2 px-2.5 rounded-lg text-xs font-mono font-bold transition-all text-ty-muted hover:text-white";
+      }
+
+      document.getElementById("adminDaysSetPanel")?.classList.toggle("hidden", !isSet);
+      document.getElementById("adminDaysDeltaPanel")?.classList.toggle("hidden", isSet);
+      updateAdminDaysPreview();
+    }
+
+    function applyQuickAdminDaysValue(val) {
+      if (adminDaysAdjustMode === "SET_REMAINING_DAYS") {
+        const el = document.getElementById("adminDaysExactInput");
+        if (el) el.value = String(val);
+      } else {
+        const el = document.getElementById("adminDaysDeltaInput");
+        if (el) el.value = String(val);
+      }
+      updateAdminDaysPreview();
+    }
+
+    function computeAdminDaysAdjustmentPreview() {
+      const merchantObj = adminMerchants.find((m) => m.id === adminEditingDaysMerchantId);
+      if (!merchantObj) return null;
+
+      const nowMs = Date.now();
+      const MS_PER_DAY = 86_400_000;
+      const curDays = Number(merchantObj.remainingDays || 0);
+      const rawVal =
+        adminDaysAdjustMode === "SET_REMAINING_DAYS"
+          ? document.getElementById("adminDaysExactInput")?.value
+          : document.getElementById("adminDaysDeltaInput")?.value;
+      const parsed = Number(rawVal);
+
+      if (rawVal === "" || rawVal === undefined || !Number.isFinite(parsed)) {
+        return { valid: false, error: "Ingresa un número válido de días." };
+      }
+
+      const days = Math.trunc(parsed);
+      if (Math.abs(days) > 3650) {
+        return { valid: false, error: "El máximo permitido es ±3650 días." };
+      }
+      if (adminDaysAdjustMode === "SET_REMAINING_DAYS" && days < 0) {
+        return { valid: false, error: "Para fijar días exactos usa 0 o un número positivo." };
+      }
+
+      let endsAtMs;
+      if (adminDaysAdjustMode === "SET_REMAINING_DAYS") {
+        endsAtMs = days === 0 ? nowMs - 1000 : nowMs + days * MS_PER_DAY;
+      } else {
+        const baseMs =
+          merchantObj.subscriptionEndsAt && merchantObj.subscriptionEndsAt > nowMs
+            ? merchantObj.subscriptionEndsAt
+            : nowMs;
+        endsAtMs = baseMs + days * MS_PER_DAY;
+      }
+
+      const newRemaining = endsAtMs <= nowMs ? 0 : Math.ceil((endsAtMs - nowMs) / MS_PER_DAY);
+      const targetSel = document.getElementById("adminDaysTargetStatus")?.value || "KEEP";
+      let targetStatus =
+        targetSel === "TRIAL" || targetSel === "ACTIVE"
+          ? targetSel
+          : merchantObj.subscriptionStatus === "TRIAL"
+            ? "TRIAL"
+            : "ACTIVE";
+
+      if (newRemaining <= 0) {
+        targetStatus = "PAST_DUE";
+      }
+
+      return {
+        valid: true,
+        days,
+        curDays,
+        newRemaining,
+        endsAtMs,
+        targetStatus,
+        targetSel,
+      };
+    }
+
+    function updateAdminDaysPreview() {
+      const previewEl = document.getElementById("adminDaysModalPreview");
+      if (!previewEl) return;
+
+      const info = computeAdminDaysAdjustmentPreview();
+      if (!info) return;
+
+      if (!info.valid) {
+        previewEl.innerHTML = `<span class="text-ty-rose font-bold">⚠️ ${escapeHtml(info.error)}</span>`;
+        return;
+      }
+
+      const newDateStr = new Date(info.endsAtMs).toLocaleDateString("es-CO", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+      const statusBadge = getAdminStatusBadge(info.targetStatus).label;
+
+      if (info.newRemaining <= 0) {
+        previewEl.innerHTML = `
+          <div>Resultado: <strong class="text-ty-rose">${info.curDays}d → 0d (VENCIDO)</strong></div>
+          <div class="text-[10px] text-ty-muted mt-1">El estado quedará en ${statusBadge}. No genera cobros ni registros en Contabilidad.</div>
+        `;
+      } else {
+        previewEl.innerHTML = `
+          <div>Resultado: <strong class="text-white">${info.curDays}d → ${info.newRemaining} días restantes</strong> (corte: <strong class="text-ty-emerald">${newDateStr}</strong> · <strong class="text-ty-cyan">${statusBadge}</strong>)</div>
+          <div class="text-[10px] text-ty-muted mt-1">Solo ajusta la vigencia manualmente. No genera movimientos en Contabilidad.</div>
+        `;
+      }
+    }
+
+    async function saveAdminDaysModal() {
+      if (!adminEditingDaysMerchantId) return;
+      const info = computeAdminDaysAdjustmentPreview();
+      if (!info || !info.valid) {
+        showToast(info?.error || "Ingresa una cantidad válida de días.", true);
+        return;
+      }
+
+      const saveBtn = document.getElementById("adminDaysModalSaveBtn");
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Aplicando...";
+      }
+
+      try {
+        const extraPayload = {
+          adjustMode: adminDaysAdjustMode,
+          days: info.days,
+        };
+        if (info.targetSel === "ACTIVE" || info.targetSel === "TRIAL") {
+          extraPayload.targetSubscriptionStatus = info.targetSel;
+        }
+        await executeAdminAction(
+          adminEditingDaysMerchantId,
+          "ADJUST_SUBSCRIPTION_DAYS",
+          extraPayload,
+          true,
+        );
+        closeAdminDaysModal();
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "✓ Aplicar Ajuste";
         }
       }
     }
