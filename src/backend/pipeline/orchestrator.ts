@@ -4,6 +4,7 @@ import {
   generatePaymentFingerprint,
   isUniqueBankTransactionReference,
 } from '../../domain/idempotency/fingerprint.js';
+import { resolveReliableEmbeddedPaymentTimestampMs } from '../../domain/idempotency/embedded-timestamp.js';
 import { parseBankingNotification } from '../../domain/parser/engine.js';
 import { parseNequiEmailReceipt, parseBancolombiaEmailReceipt } from '../../domain/parser/email-parser.js';
 import type {
@@ -355,10 +356,16 @@ export class PaymentProcessingPipeline {
       }
 
       // 3.2. Techo máximo de antigüedad (TTL Anti-Históricos / Zombis):
-      // Protege incluso a celulares con APKs antiguas contra notificaciones viejas de ayer/días atrás.
+      // Protege incluso a celulares con APKs antiguas contra notificaciones viejas de ayer/días atrás,
+      // incluyendo SMS retrasados cuya hora real declarada en el texto supera el TTL.
+      const embeddedPaymentAt = resolveReliableEmbeddedPaymentTimestampMs(
+        notification.rawText,
+        notification.capturedAt,
+      );
       const effectiveAgeMs = Math.max(
         notification.latencyMs ?? 0,
         notification.capturedAt > 0 ? now - notification.capturedAt : 0,
+        embeddedPaymentAt !== null ? Math.max(0, now - embeddedPaymentAt) : 0,
       );
       if (effectiveAgeMs > this.maxPaymentAgeMs) {
         const ageMinutes = Math.round(effectiveAgeMs / 60_000);
@@ -384,9 +391,10 @@ export class PaymentProcessingPipeline {
       }
 
       // 4. Generar y evaluar Huella de Idempotencia estándar
+      const fingerprintAnchorAt = embeddedPaymentAt ?? notification.capturedAt;
       const fingerprint = this.fingerprintGenerator(
         receipt,
-        notification.capturedAt,
+        fingerprintAnchorAt,
       );
 
       const fpResult = await this.deps.fingerprintRepository.registerFingerprint({

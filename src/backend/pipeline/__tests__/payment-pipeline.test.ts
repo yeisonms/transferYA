@@ -1416,4 +1416,181 @@ describe('Orquestador de Procesamiento de Pagos y Despacho WhatsApp (Ticket 12)'
       expect(updatedWinner?.paymentReference).toBe('M24089321');
     });
   });
+
+  describe('Deduplicación y control de antigüedad por fecha/hora embebida en SMS retrasados', () => {
+    function buildPipelineAt(fixedNowMs: number) {
+      const localMerchant: Merchant = {
+        ...merchant,
+        subscriptionExpiresAt: fixedNowMs + 86400000 * 30,
+        createdAt: fixedNowMs - 86400000,
+      };
+      const localRoutingRepo = new InMemoryMerchantRoutingRepository();
+      localRoutingRepo.registerDeviceMerchant(deviceId, localMerchant);
+      localRoutingRepo.registerCashierRecipient(cashier1);
+      localRoutingRepo.registerCashierRecipient(cashier2);
+
+      const localRoutingService = new MerchantRoutingService({
+        repository: localRoutingRepo,
+        nowProvider: () => fixedNowMs,
+      });
+
+      const localPipeline = new PaymentProcessingPipeline({
+        notificationRepository: notificationRepo,
+        fingerprintRepository: fingerprintRepo,
+        routingService: localRoutingService,
+        whatsappClient: mockWhatsappClient,
+        nowProvider: () => fixedNowMs,
+      });
+
+      return { localPipeline, localRoutingRepo, localMerchant };
+    }
+
+    it('marca DUPLICATE_PAYMENT antes de IGNORED_EXPIRED si el SMS 890806 tardío (+1h50m) ya fue procesado por Gmail', async () => {
+      const paymentTime = Date.UTC(2026, 11, 16, 1, 50, 47); // 20:50:47 COT
+      const delayedNow = Date.UTC(2026, 11, 16, 3, 40, 59); // 22:40:59 COT (+1h50m)
+      const { localPipeline, localRoutingRepo, localMerchant } = buildPipelineAt(delayedNow);
+
+      const cloudId = `cloud_email_${localMerchant.id}`;
+      localRoutingRepo.registerDeviceMerchant(cloudId, localMerchant);
+
+      notificationRepo.seed({
+        id: 'sms_delayed_110m_dup',
+        deviceId,
+        walletPackage: 'com.nequi.MobileApp',
+        rawTitle: '890806',
+        rawText:
+          'Nequi: Tu negocio LOS 2 KRNALESLD recibio $25 de YEISON MURCIA el 15/12/2026 a las 08:50 p.m. a través de Bre-B - Vende mas con Nequi Negocios.',
+        capturedAt: delayedNow - 500,
+        dispatchedAt: delayedNow - 200,
+        receivedAt: delayedNow - 100,
+        latencyMs: 400,
+        isStale: false,
+        status: 'RECEIVED',
+      });
+
+      vi.spyOn(notificationRepo, 'findRecentDuplicatePayment').mockResolvedValueOnce({
+        id: 'gmail_m30013309',
+        deviceId: cloudId,
+        capturedAt: paymentTime,
+        amount: 25,
+        paymentReference: 'M30013309',
+        senderName: 'Yeison Murcia',
+      });
+
+      const result = await localPipeline.processCapturedNotification('sms_delayed_110m_dup');
+      expect(result.status).toBe('DUPLICATE_PAYMENT');
+      expect(mockWhatsappClient.sendPaymentAlert).not.toHaveBeenCalled();
+
+      const updated = await notificationRepo.getNotificationById('sms_delayed_110m_dup');
+      expect(updated?.status).toBe('DUPLICATE_PAYMENT');
+      expect(updated?.paymentReference).toBe('M30013309');
+    });
+
+    it('marca IGNORED_EXPIRED si el SMS 890806 tardío (+1h50m) NO tiene pago previo en el sistema', async () => {
+      const delayedNow = Date.UTC(2026, 11, 16, 3, 40, 59); // 22:40:59 COT (+1h50m respecto a 20:50)
+      const { localPipeline } = buildPipelineAt(delayedNow);
+
+      notificationRepo.seed({
+        id: 'sms_delayed_110m_orphan',
+        deviceId,
+        walletPackage: 'com.nequi.MobileApp',
+        rawTitle: '890806',
+        rawText:
+          'Nequi: Tu negocio LOS 2 KRNALESLD recibio $25 de YEISON MURCIA el 15/12/2026 a las 08:50 p.m. a través de Bre-B - Vende mas con Nequi Negocios.',
+        capturedAt: delayedNow - 500,
+        dispatchedAt: delayedNow - 200,
+        receivedAt: delayedNow - 100,
+        latencyMs: 400,
+        isStale: false,
+        status: 'RECEIVED',
+      });
+
+      const result = await localPipeline.processCapturedNotification('sms_delayed_110m_orphan');
+      expect(result.status).toBe('IGNORED_EXPIRED');
+      expect(mockWhatsappClient.sendPaymentAlert).not.toHaveBeenCalled();
+    });
+
+    it('procesa normalmente un SMS 890806 retrasado +15 min cuando NO existe pago previo (dentro del TTL de 30 min)', async () => {
+      const delayed15mNow = Date.UTC(2026, 11, 16, 2, 5, 0); // 21:05:00 COT (+15m respecto a 20:50)
+      const { localPipeline } = buildPipelineAt(delayed15mNow);
+
+      vi.mocked(mockWhatsappClient.sendPaymentAlert).mockResolvedValue({
+        success: true,
+        messageId: 'wamid.delayed_15m_ok',
+      });
+
+      notificationRepo.seed({
+        id: 'sms_delayed_15m_valid',
+        deviceId,
+        walletPackage: 'com.nequi.MobileApp',
+        rawTitle: '890806',
+        rawText:
+          'Nequi: Tu negocio LOS 2 KRNALESLD recibio $25000 de YEISON MURCIA el 15/12/2026 a las 08:50 p.m. a través de Bre-B - Vende mas con Nequi Negocios.',
+        capturedAt: delayed15mNow - 400,
+        dispatchedAt: delayed15mNow - 200,
+        receivedAt: delayed15mNow - 100,
+        latencyMs: 300,
+        isStale: false,
+        status: 'RECEIVED',
+      });
+
+      const result = await localPipeline.processCapturedNotification('sms_delayed_15m_valid');
+      expect(result.status).toBe('PROCESSED');
+      expect(mockWhatsappClient.sendPaymentAlert).toHaveBeenCalledTimes(2);
+    });
+
+    it('deduplica por fingerprintRepository usando el timestamp embebido cuando dos SMS del mismo pago llegan con 15 min de diferencia', async () => {
+      const firstArrival = Date.UTC(2026, 11, 16, 1, 51, 0); // 20:51:00 COT
+      const secondArrival = Date.UTC(2026, 11, 16, 2, 6, 0); // 21:06:00 COT (+15m después)
+
+      const firstEnv = buildPipelineAt(firstArrival);
+      // Desactivar findRecentDuplicatePayment para validar la segunda capa (fingerprintRepository)
+      vi.spyOn(notificationRepo, 'findRecentDuplicatePayment').mockResolvedValue(null);
+      vi.mocked(mockWhatsappClient.sendPaymentAlert).mockResolvedValue({
+        success: true,
+        messageId: 'wamid.fp_embedded_ok',
+      });
+
+      notificationRepo.seed({
+        id: 'sms_caja1_first',
+        deviceId,
+        walletPackage: 'com.nequi.MobileApp',
+        rawTitle: '890806',
+        rawText:
+          'Nequi: Tu negocio TEST recibio $21.000 de LINDA TALIA ORTIZ CATUCHE el 15/12/2026 a las 08:50 p.m. a través de Bre-B',
+        capturedAt: firstArrival - 300,
+        dispatchedAt: firstArrival - 150,
+        receivedAt: firstArrival - 50,
+        latencyMs: 250,
+        isStale: false,
+        status: 'RECEIVED',
+      });
+
+      const res1 = await firstEnv.localPipeline.processCapturedNotification('sms_caja1_first');
+      expect(res1.status).toBe('PROCESSED');
+
+      const secondEnv = buildPipelineAt(secondArrival);
+      const caja3DeviceId = 'dev_centinela_caja_3';
+      secondEnv.localRoutingRepo.registerDeviceMerchant(caja3DeviceId, secondEnv.localMerchant);
+
+      notificationRepo.seed({
+        id: 'sms_caja3_delayed_15m',
+        deviceId: caja3DeviceId,
+        walletPackage: 'com.nequi.MobileApp',
+        rawTitle: '890806',
+        rawText:
+          'Notificacion Nequi: el negocio TEST recibio $21.000 de LINDA TALIA ORTIZ CATUCHE el 15/12/2026 a las 08:50 p.m. a través de Bre-B.',
+        capturedAt: secondArrival - 300,
+        dispatchedAt: secondArrival - 150,
+        receivedAt: secondArrival - 50,
+        latencyMs: 250,
+        isStale: false,
+        status: 'RECEIVED',
+      });
+
+      const res2 = await secondEnv.localPipeline.processCapturedNotification('sms_caja3_delayed_15m');
+      expect(res2.status).toBe('DUPLICATE_PAYMENT');
+      expect(mockWhatsappClient.sendPaymentAlert).toHaveBeenCalledTimes(2);
+    });
+  });
 });

@@ -642,6 +642,229 @@ describe('SupabaseRepository REST Adapter', () => {
       expect(dup?.id).toBe('sms_received_real');
       fetchSpy.mockRestore();
     });
+
+    it('detecta duplicado en caso real los 2 krnales ($25 08:50 p.m.) cuando SMS 890806 llega +1h50m tarde frente a Gmail M30013309', async () => {
+      const paymentTime = Date.UTC(2026, 11, 16, 1, 50, 47); // 20:50:47 COT
+      const delayedSmsCapturedAt = Date.UTC(2026, 11, 16, 3, 40, 58); // 22:40:58 COT (+1h50m)
+      const gmailRow = {
+        id: 'gmail_m30013309',
+        device_id: 'cloud_email_78049b94-aa8f-48eb-bde3-0962bba5b599',
+        amount: 25,
+        sender_name: 'Yeison Murcia',
+        payment_reference: 'M30013309',
+        captured_at: paymentTime,
+        received_at: paymentTime + 200,
+        created_at: '2026-12-16T01:50:47.373608+00:00',
+        status: 'PROCESSED',
+        raw_title: 'Detalle de tu venta por Bre-B',
+        raw_text:
+          'Venta exitosa por $ 25 Monto:$ 25 Fecha:15/12/2026 20:50:45 Pagador:YEISON MURCIA Referencia:M30013309',
+        wallet_package: 'com.nequi.inbound.email',
+      };
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [
+            { id: 'dev_78049b_caja_2' },
+            { id: gmailRow.device_id },
+          ],
+        } as any)
+        // Ventana 2b alrededor de delayedSmsCapturedAt -> vacía
+        .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+        // Ventana 2c ampliada alrededor de 08:50 p.m. -> encuentra Gmail
+        .mockResolvedValueOnce({ ok: true, json: async () => [gmailRow] } as any);
+
+      const dup = await repository.findRecentDuplicatePayment({
+        merchantId: '78049b94-aa8f-48eb-bde3-0962bba5b599',
+        amount: 25,
+        capturedAt: delayedSmsCapturedAt,
+        currentDeviceId: 'dev_78049b_caja_2',
+        currentNotificationId: 'sms_890806_delayed',
+        senderName: 'Yeison Murcia',
+        rawTitle: '890806',
+        rawText:
+          'Nequi: Tu negocio LOS 2 KRNALESLD recibio $25 de YEISON MURCIA el 15/12/2026 a las 08:50 p.m. a través de Bre-B - Vende mas con Nequi Negocios.',
+        currentCreatedAt: '2026-12-16T03:40:59.407389+00:00',
+        currentReceivedAt: delayedSmsCapturedAt + 700,
+      });
+
+      expect(dup).not.toBeNull();
+      expect(dup?.id).toBe('gmail_m30013309');
+      expect(dup?.paymentReference).toBe('M30013309');
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      fetchSpy.mockRestore();
+    });
+
+    it('detecta duplicado en caso real La Sinvergüencería ($21.000 Linda 10:42 p.m.) cuando SMS Caja 3 llega +33m tarde frente a Gmail M33215786', async () => {
+      const gmailTime = Date.UTC(2026, 11, 16, 3, 43, 3); // 22:43:03 COT
+      const delayedCaja3At = Date.UTC(2026, 11, 16, 4, 16, 14); // 23:16:14 COT (+33m)
+      const gmailRow = {
+        id: 'gmail_m33215786',
+        device_id: 'cloud_email_7ba727b7-5f0a-402c-ad47-e020a259e0c3',
+        amount: 21000,
+        sender_name: 'Linda Talia Ortiz Catuche',
+        payment_reference: 'M33215786',
+        captured_at: gmailTime,
+        received_at: gmailTime + 600,
+        created_at: '2026-12-16T03:43:04.000000+00:00',
+        status: 'PROCESSED',
+        raw_title: 'Detalle de tu venta por Bre-B',
+        raw_text:
+          'Venta exitosa por $ 21.000 Monto:$ 21.000 Fecha:15/12/2026 22:42:58 Pagador:Linda talia Ortiz catuche Referencia:M33215786',
+        wallet_package: 'com.nequi.inbound.email',
+      };
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [
+            { id: 'dev_7ba727_caja_1' },
+            { id: 'dev_7ba727_caja_3' },
+            { id: gmailRow.device_id },
+          ],
+        } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [gmailRow] } as any);
+
+      const dup = await repository.findRecentDuplicatePayment({
+        merchantId: '7ba727b7-5f0a-402c-ad47-e020a259e0c3',
+        amount: 21000,
+        capturedAt: delayedCaja3At,
+        currentDeviceId: 'dev_7ba727_caja_3',
+        currentNotificationId: '18069f9b-dde9-4f33-aecf-5988dfed37ab',
+        senderName: 'Linda Talia Ortiz Catuche',
+        rawTitle: '890806',
+        rawText:
+          'Notificacion Nequi: el negocio LA SINVERGUECERIA BURGUER recibio $21.000 de LINDA TALIA ORTIZ CATUCHE el 15/12/2026 a las 10:42 p.m. a través de Bre-B.',
+        currentCreatedAt: '2026-12-16T04:16:15.712125+00:00',
+        currentReceivedAt: delayedCaja3At + 900,
+      });
+
+      expect(dup?.id).toBe('gmail_m33215786');
+      expect(dup?.paymentReference).toBe('M33215786');
+      fetchSpy.mockRestore();
+    });
+
+    it('detecta duplicado entre dos cajas físicas sin Gmail cuando ambas reciben el mismo SMS con retrasos distintos (+8m y +33m)', async () => {
+      const caja1At = Date.UTC(2026, 11, 16, 3, 50, 0); // +8m
+      const caja3At = Date.UTC(2026, 11, 16, 4, 15, 0); // +33m
+      const caja1Row = {
+        id: 'caja1_sms_delayed',
+        device_id: 'dev_7ba727_caja_1',
+        amount: 21000,
+        sender_name: 'Linda Talia Ortiz Catuche',
+        payment_reference: 'BREB-CAJA1AAA',
+        captured_at: caja1At,
+        received_at: caja1At + 400,
+        created_at: '2026-12-16T03:50:01.000000+00:00',
+        status: 'PROCESSED',
+        raw_title: '890806',
+        raw_text:
+          'Nequi: Tu negocio LA SINVERGUECERIA BURGUER recibio $21.000 de LINDA TALIA ORTIZ CATUCHE el 15/12/2026 a las 10:42 p.m. a través de Bre-B',
+        wallet_package: 'com.nequi.MobileApp',
+      };
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ id: 'dev_7ba727_caja_1' }, { id: 'dev_7ba727_caja_3' }],
+        } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [caja1Row] } as any);
+
+      const dup = await repository.findRecentDuplicatePayment({
+        merchantId: '7ba727b7-5f0a-402c-ad47-e020a259e0c3',
+        amount: 21000,
+        capturedAt: caja3At,
+        currentDeviceId: 'dev_7ba727_caja_3',
+        currentNotificationId: 'caja3_sms_delayed',
+        senderName: 'Linda Talia Ortiz Catuche',
+        rawTitle: '890806',
+        rawText:
+          'Notificacion Nequi: el negocio LA SINVERGUECERIA BURGUER recibio $21.000 de LINDA TALIA ORTIZ CATUCHE el 15/12/2026 a las 10:42 p.m. a través de Bre-B.',
+        currentCreatedAt: '2026-12-16T04:15:01.000000+00:00',
+        currentReceivedAt: caja3At + 400,
+      });
+
+      expect(dup?.id).toBe('caja1_sms_delayed');
+      fetchSpy.mockRestore();
+    });
+
+    it('NO marca falso positivo si el mismo cliente repite el mismo monto a una hora distinta (08:00 p.m. vs 09:30 p.m.)', async () => {
+      const firstPaymentAt = Date.UTC(2026, 11, 16, 1, 0, 5); // 20:00:05 COT
+      const secondSmsCapturedAt = Date.UTC(2026, 11, 16, 2, 45, 0); // 21:45:00 COT (+15m de 21:30)
+      const firstRow = {
+        id: 'first_payment_2000',
+        device_id: 'cloud_email_m',
+        amount: 36000,
+        sender_name: 'Carlos Andres Murillo',
+        payment_reference: 'M11111111',
+        captured_at: firstPaymentAt,
+        received_at: firstPaymentAt + 200,
+        created_at: '2026-12-16T01:00:06.000000+00:00',
+        status: 'PROCESSED',
+        raw_title: 'Detalle de tu venta por Bre-B',
+        raw_text: 'Venta exitosa por $ 36.000 Fecha:15/12/2026 20:00:02 Pagador:CARLOS ANDRES MURILLO',
+        wallet_package: 'com.nequi.inbound.email',
+      };
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ id: 'dev_caja_1' }, { id: 'cloud_email_m' }],
+        } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [firstRow] } as any);
+
+      const dup = await repository.findRecentDuplicatePayment({
+        merchantId: 'm',
+        amount: 36000,
+        capturedAt: secondSmsCapturedAt,
+        currentDeviceId: 'dev_caja_1',
+        currentNotificationId: 'second_payment_2130',
+        senderName: 'Carlos Andres Murillo',
+        rawTitle: '890806',
+        rawText:
+          'Nequi: Tu negocio TEST recibio $36.000 de CARLOS ANDRES MURILLO el 15/12/2026 a las 09:30 p.m. a través de Bre-B',
+        currentCreatedAt: '2026-12-16T02:45:01.000000+00:00',
+        currentReceivedAt: secondSmsCapturedAt + 200,
+      });
+
+      expect(dup).toBeNull();
+      fetchSpy.mockRestore();
+    });
+
+    it('NO dispara query adicional 2c cuando el SMS llega dentro de los 2 minutos de la hora declarada', async () => {
+      const smsCapturedAt = Date.UTC(2026, 11, 16, 3, 42, 30); // +30s respecto a 22:42:00
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ id: 'dev_caja_1' }],
+        } as any)
+        .mockResolvedValueOnce({ ok: true, json: async () => [] } as any);
+
+      const dup = await repository.findRecentDuplicatePayment({
+        merchantId: 'm',
+        amount: 21000,
+        capturedAt: smsCapturedAt,
+        currentDeviceId: 'dev_caja_1',
+        currentNotificationId: 'sms_on_time',
+        senderName: 'Linda Talia Ortiz Catuche',
+        rawTitle: '890806',
+        rawText:
+          'Notificacion Nequi: el negocio TEST recibio $21.000 de LINDA TALIA ORTIZ CATUCHE el 15/12/2026 a las 10:42 p.m. a través de Bre-B.',
+      });
+
+      expect(dup).toBeNull();
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      fetchSpy.mockRestore();
+    });
   });
 });
 

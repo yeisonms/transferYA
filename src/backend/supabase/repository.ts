@@ -44,6 +44,10 @@ import {
   isUniqueBankTransactionReference,
 } from '../../domain/idempotency/fingerprint.js';
 import { shouldYieldToCandidateNotification } from '../../domain/idempotency/dedup-tiebreak.js';
+import {
+  isEmbeddedTimestampMatch,
+  resolveReliableEmbeddedPaymentTimestampMs,
+} from '../../domain/idempotency/embedded-timestamp.js';
 import { parseBankingNotification } from '../../domain/parser/engine.js';
 import type {
   CommissionRecord,
@@ -559,9 +563,9 @@ export class SupabaseRepository
 
       const cleanRawText = (params.rawText || '').trim().toLowerCase();
 
-      for (const row of candidates) {
-        if (row.id === params.currentNotificationId) continue;
-        if (!deviceIds.has(row.device_id)) continue;
+      const evaluateCandidateBase = (row: any) => {
+        if (row.id === params.currentNotificationId) return null;
+        if (!deviceIds.has(row.device_id)) return null;
 
         let rowAmount = row.amount != null ? Number(row.amount) : null;
         let parsedRowSender: string | undefined;
@@ -578,7 +582,7 @@ export class SupabaseRepository
             }
           } catch {}
         }
-        if (rowAmount !== params.amount) continue;
+        if (rowAmount !== params.amount) return null;
 
         if (
           !shouldYieldToCandidateNotification(
@@ -595,29 +599,10 @@ export class SupabaseRepository
             },
           )
         ) {
-          continue;
-        }
-
-        // Criterio 1: Misma referencia bancaria explícita de la entidad financiera
-        if (
-          isOfficialBankRef &&
-          params.reference &&
-          row.payment_reference &&
-          params.reference.trim().toUpperCase() === row.payment_reference.trim().toUpperCase()
-        ) {
-          return {
-            id: row.id,
-            deviceId: row.device_id,
-            capturedAt: Number(row.captured_at),
-            amount: Number(rowAmount),
-            paymentReference: row.payment_reference,
-            senderName: row.sender_name ?? null,
-          };
+          return null;
         }
 
         const rowTime = Number(row.captured_at);
-        const timeDiff = Math.abs(rowTime - params.capturedAt);
-
         let rowSender = '';
         const effectiveRowSender = row.sender_name || parsedRowSender || '';
         try {
@@ -633,6 +618,39 @@ export class SupabaseRepository
 
         const rowRawText = (row.raw_text || '').trim().toLowerCase();
         const isIdenticalRawText = Boolean(cleanRawText && rowRawText && cleanRawText === rowRawText);
+
+        return {
+          rowAmount: Number(rowAmount),
+          rowTime,
+          isCompatibleSender,
+          isIdenticalRawText,
+        };
+      };
+
+      for (const row of candidates) {
+        const base = evaluateCandidateBase(row);
+        if (!base) continue;
+
+        const { rowAmount, rowTime, isCompatibleSender, isIdenticalRawText } = base;
+
+        // Criterio 1: Misma referencia bancaria explícita de la entidad financiera
+        if (
+          isOfficialBankRef &&
+          params.reference &&
+          row.payment_reference &&
+          params.reference.trim().toUpperCase() === row.payment_reference.trim().toUpperCase()
+        ) {
+          return {
+            id: row.id,
+            deviceId: row.device_id,
+            capturedAt: rowTime,
+            amount: rowAmount,
+            paymentReference: row.payment_reference,
+            senderName: row.sender_name ?? null,
+          };
+        }
+
+        const timeDiff = Math.abs(rowTime - params.capturedAt);
 
         // Criterio 2: Cruce multicanal (Centinela vs Gmail) para el mismo pago (ventana de 2 minutos)
         const isCrossChannel =
@@ -653,7 +671,7 @@ export class SupabaseRepository
               id: row.id,
               deviceId: row.device_id,
               capturedAt: rowTime,
-              amount: Number(rowAmount),
+              amount: rowAmount,
               paymentReference: row.payment_reference ?? null,
               senderName: row.sender_name ?? null,
             };
@@ -668,7 +686,7 @@ export class SupabaseRepository
               id: row.id,
               deviceId: row.device_id,
               capturedAt: rowTime,
-              amount: Number(rowAmount),
+              amount: rowAmount,
               paymentReference: row.payment_reference ?? null,
               senderName: row.sender_name ?? null,
             };
@@ -687,10 +705,47 @@ export class SupabaseRepository
             id: row.id,
             deviceId: row.device_id,
             capturedAt: rowTime,
-            amount: Number(rowAmount),
+            amount: rowAmount,
             paymentReference: row.payment_reference ?? null,
             senderName: row.sender_name ?? null,
           };
+        }
+      }
+
+      // 2c. Retraso de operador SMS / correo: si el texto declara una fecha/hora real del pago
+      // (>2 min anterior a capturedAt), buscar el pago original alrededor de esa hora real.
+      const embeddedTimestampMs = resolveReliableEmbeddedPaymentTimestampMs(
+        params.rawText,
+        params.capturedAt,
+      );
+      if (embeddedTimestampMs !== null && params.capturedAt - embeddedTimestampMs > 120_000) {
+        const embWindowStart = Math.max(0, embeddedTimestampMs - 180_000);
+        const embWindowEnd = params.capturedAt + 180_000;
+        const delayedRes = await fetch(
+          `${this.baseUrl}/rest/v1/captured_notifications?device_id=in.(${deviceIdInFilter})&status=in.(PROCESSED,PROCESSING,RECEIVED)&or=(amount.eq.${params.amount},amount.is.null)&captured_at=gte.${embWindowStart}&captured_at=lte.${embWindowEnd}&select=id,device_id,amount,sender_name,payment_reference,captured_at,raw_title,raw_text,wallet_package,status,created_at,received_at&order=captured_at.asc&limit=50`,
+          { headers: this.headers }
+        );
+        if (delayedRes.ok) {
+          const delayedCandidates = (await delayedRes.json()) as any[];
+          for (const row of delayedCandidates) {
+            const base = evaluateCandidateBase(row);
+            if (!base) continue;
+
+            const { rowAmount, rowTime, isCompatibleSender, isIdenticalRawText } = base;
+            if (!isIdenticalRawText && !isCompatibleSender) continue;
+
+            const rowEmbeddedMs = resolveReliableEmbeddedPaymentTimestampMs(row.raw_text, rowTime);
+            if (isEmbeddedTimestampMatch(embeddedTimestampMs, rowTime, rowEmbeddedMs)) {
+              return {
+                id: row.id,
+                deviceId: row.device_id,
+                capturedAt: rowTime,
+                amount: rowAmount,
+                paymentReference: row.payment_reference ?? null,
+                senderName: row.sender_name ?? null,
+              };
+            }
+          }
         }
       }
 
