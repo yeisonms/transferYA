@@ -165,6 +165,21 @@ export function extractEmbeddedPaymentTimestampMs(
     });
   }
 
+  // Formato D: Timestamp ISO en SMS Banco Davivienda 85104 (ej. "2026-12-04 14:03:37.")
+  const formatD = text.match(
+    /\b(20\d{2})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?=$|[\s,.;:)\-])/,
+  );
+  if (formatD) {
+    return buildColombiaTimestampMs({
+      day: Number(formatD[3]),
+      month: Number(formatD[2]),
+      rawYear: formatD[1],
+      hour: Number(formatD[4]),
+      minute: Number(formatD[5]),
+      second: formatD[6] ? Number(formatD[6]) : 0,
+    });
+  }
+
   return null;
 }
 

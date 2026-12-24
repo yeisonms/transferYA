@@ -54,7 +54,7 @@ object PaymentNotificationParser {
             RegexOption.IGNORE_CASE
         ),
         Regex(
-            """\b(pagaste|enviaste|compraste|transferiste|retiraste|sacaste|listo\s+tu\s+pago\s+en|tu\s+comprobante\s+de\s+pago|referente\s+de\s+pago|pago\s+de\s+factura|realizaste\s+un\s+pago|pago\s+pse|compra\s+por\s+\$|env[ií]o\s+de\s+plata(?:\s+exitoso|\s+por)|el\s+env[ií]o\s+de\s+plata\s+por|detalle\s+del\s+env[ií]o)\b""",
+            """\b(pagaste|enviaste|compraste|transferiste|retiraste|sacaste|le\s+informa\s+(?:compra|retiro|pago\s+de\s+factura|transferencia\s+realizada)|listo\s+tu\s+pago\s+en|tu\s+comprobante\s+de\s+pago|referente\s+de\s+pago|pago\s+de\s+factura|realizaste\s+un\s+pago|pago\s+pse|compra\s+por\s+\$|env[ií]o\s+de\s+plata(?:\s+exitoso|\s+por)|el\s+env[ií]o\s+de\s+plata\s+por|detalle\s+del\s+env[ií]o)\b""",
             RegexOption.IGNORE_CASE
         ),
         Regex(
@@ -65,7 +65,7 @@ object PaymentNotificationParser {
 
     // Barrera 2 (Positiva obligatoria): evidencia explícita de dinero ENTRANTE
     private val incomingPaymentRegex = Regex(
-        """\b(recibiste|recibi[oó]|ha\s+recibido|te\s+envi[oó]|te\s+enviaron|te\s+acaban\s+de\s+enviar|te\s+transfiri[oó]|te\s+transfirieron|le\s+transfirieron|te\s+pasaron|plata\s+recibida|te\s+lleg[oó]\s+plata|recepci[oó]n\s+de\s+pago|recepcion\s+de\s+pago|pago\s+recibido|transferencia\s+recibida|abono\s+por|ingreso\s+de\s+dinero|lleg[oó]\s+un\s+pago)\b""",
+        """\b(recibiste|recibi[oó]|ha\s+recibido|te\s+envi[oó]|te\s+enviaron|te\s+acaban\s+de\s+enviar|te\s+transfiri[oó]|te\s+transfirieron|le\s+transfirieron|te\s+pasaron|plata\s+recibida|te\s+lleg[oó]\s+plata|recepci[oó]n\s+de\s+pago|recepcion\s+de\s+pago|pago\s+recibido|transferencia\s+recibida|abono\s+por|ingreso\s+de\s+dinero|lleg[oó]\s+un\s+pago|(?:banco\s+)?davivienda\s+le\s+informa\s+pago\s+de)\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -92,9 +92,14 @@ object PaymentNotificationParser {
         val lower = combined.lowercase()
 
         val wallet = when {
-            packageName.contains("daviplata") || lower.contains("daviplata") -> "DaviPlata"
-            packageName.contains("bancolombia") || lower.contains("bancolombia") || lower.contains("a la mano") -> "Bancolombia"
-            packageName.contains("nequi") || lower.contains("nequi") -> "Nequi"
+            packageName.contains("daviplata", ignoreCase = true) -> "DaviPlata"
+            packageName.contains("davivienda", ignoreCase = true) -> "Davivienda"
+            packageName.contains("bancolombia", ignoreCase = true) -> "Bancolombia"
+            packageName.contains("nequi", ignoreCase = true) -> "Nequi"
+            lower.contains("daviplata") -> "DaviPlata"
+            lower.contains("davivienda") -> "Davivienda"
+            lower.contains("bancolombia") || lower.contains("a la mano") -> "Bancolombia"
+            lower.contains("nequi") -> "Nequi"
             else -> "Transferencia"
         }
 
@@ -153,7 +158,7 @@ object PaymentNotificationParser {
     fun canonicalDeduplicationKey(wallet: String, amountOrClean: String?, payer: String?): String {
         val normWallet = when {
             wallet.contains("bancolombia", ignoreCase = true) -> "BANCOLOMBIA"
-            wallet.contains("daviplata", ignoreCase = true) -> "DAVIPLATA"
+            wallet.contains("daviplata", ignoreCase = true) || wallet.contains("davivienda", ignoreCase = true) -> "DAVIPLATA"
             wallet.contains("nequi", ignoreCase = true) -> "NEQUI"
             else -> wallet.trim().uppercase()
         }
@@ -182,6 +187,7 @@ object PaymentNotificationParser {
         return when {
             walletRaw.contains("bancolombia", ignoreCase = true) -> "Bancolombia"
             walletRaw.contains("daviplata", ignoreCase = true) -> "DaviPlata"
+            walletRaw.contains("davivienda", ignoreCase = true) -> "Davivienda"
             walletRaw.contains("nequi", ignoreCase = true) -> "Nequi"
             else -> "Transferencia"
         }

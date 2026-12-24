@@ -73,15 +73,24 @@ export function formatFriendlyCapturedTime(
   return formatter.format(new Date(timestamp));
 }
 
+function isBancoDaviviendaText(rawText?: string): boolean {
+  return Boolean(
+    rawText && /\bdavivienda\b/i.test(rawText) && !/\bdaviplata\b/i.test(rawText),
+  );
+}
+
 /**
  * Normaliza el nombre legible de la billetera digital para visualización al cajero.
  */
-export function formatWalletDisplayName(wallet: SupportedWallet): string {
+export function formatWalletDisplayName(
+  wallet: SupportedWallet,
+  rawText?: string,
+): string {
   if (wallet === 'NEQUI') {
     return 'Nequi';
   }
   if (wallet === 'DAVIPLATA') {
-    return 'Daviplata';
+    return isBancoDaviviendaText(rawText) ? 'Davivienda' : 'Daviplata';
   }
   if (wallet === 'BANCOLOMBIA') {
     return 'Bancolombia';
@@ -92,7 +101,10 @@ export function formatWalletDisplayName(wallet: SupportedWallet): string {
 /**
  * Retorna el distintivo visual (emoji + nombre) de la billetera.
  */
-export function formatWalletBadge(wallet: SupportedWallet): {
+export function formatWalletBadge(
+  wallet: SupportedWallet,
+  rawText?: string,
+): {
   emoji: string;
   name: string;
   combined: string;
@@ -101,6 +113,9 @@ export function formatWalletBadge(wallet: SupportedWallet): {
     return { emoji: '🟣', name: 'Nequi', combined: '🟣 Nequi' };
   }
   if (wallet === 'DAVIPLATA') {
+    if (isBancoDaviviendaText(rawText)) {
+      return { emoji: '🔴', name: 'Davivienda', combined: '🔴 Davivienda' };
+    }
     return { emoji: '🔴', name: 'DaviPlata', combined: '🔴 DaviPlata' };
   }
   if (wallet === 'BANCOLOMBIA') {
@@ -141,7 +156,7 @@ export function buildHumanizedPaymentAlertText(
   options: PaymentAlertOptions,
 ): string {
   const formattedAmount = formatCopCurrency(payment.amount);
-  const badge = formatWalletBadge(payment.wallet);
+  const badge = formatWalletBadge(payment.wallet, payment.rawText);
   const friendlyTime = formatFriendlyCapturedTime(options.capturedAt);
   const boxTitle = options.deviceLabel || (options.cashierName ? `Caja de ${options.cashierName}` : 'Caja 1');
   const clientName =

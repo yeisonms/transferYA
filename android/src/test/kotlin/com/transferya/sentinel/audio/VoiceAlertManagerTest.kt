@@ -244,4 +244,67 @@ class VoiceAlertManagerTest {
         // 4. Mismo notificationId repetido nunca vuelve a sonar aunque pase tiempo
         assertTrue(dedup.shouldSuppressAndRecord("notif_2", "BANCOLOMBIA", "5000", "Maria Gomez", t0 + 90_000L))
     }
+
+    @Test
+    fun `debe aceptar y enunciar SMS de Banco Davivienda 85104 y bloquear egresos`() {
+        val smsIngreso = "Banco Davivienda le informa pago de DANIEL FERNANDO LOPEZ SAR por 9500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 14:03:37."
+        assertTrue(PaymentNotificationParser.isIncomingPayment("85104", smsIngreso))
+
+        assertFalse(
+            PaymentNotificationParser.isIncomingPayment(
+                "85104",
+                "Banco Davivienda le informa compra por 45000 en SUPERMERCADO. 2026-12-04 14:03:37."
+            )
+        )
+        assertFalse(
+            PaymentNotificationParser.isIncomingPayment(
+                "85104",
+                "Banco Davivienda le informa retiro por 100000 en cajero. 2026-12-04 14:03:37."
+            )
+        )
+        assertFalse(
+            PaymentNotificationParser.isIncomingPayment(
+                "85104",
+                "Banco Davivienda le informa pago de factura por 80000 en CODENSA. 2026-12-04 14:03:37."
+            )
+        )
+
+        val alert = PaymentNotificationParser.parseNotificationText(
+            packageName = "com.davivienda.bancamovil",
+            rawTitle = "85104",
+            rawText = smsIngreso
+        )
+        assertEquals("Davivienda", alert.wallet)
+        assertEquals("9500", alert.amountClean)
+        assertEquals("DANIEL FERNANDO LOPEZ SAR", alert.payer)
+
+        val phrase = PaymentNotificationParser.buildSpeechPhrase(alert)
+        assertEquals(
+            "¡Pago confirmado! Recibiste 9500 pesos de DANIEL FERNANDO LOPEZ SAR por Davivienda.",
+            phrase
+        )
+
+        // Deduplicación cruzada: voz local ("Davivienda") y FCM Soundbox ("DAVIPLATA") comparten clave
+        val localKey = PaymentNotificationParser.canonicalDeduplicationKey(
+            wallet = "Davivienda",
+            amountOrClean = "9500",
+            payer = "DANIEL FERNANDO LOPEZ SAR"
+        )
+        val cloudKey = PaymentNotificationParser.canonicalDeduplicationKey(
+            wallet = "DAVIPLATA",
+            amountOrClean = "9500",
+            payer = "Daniel Fernando Lopez Sar"
+        )
+        assertEquals(localKey, cloudKey)
+    }
+
+    @Test
+    fun `debe priorizar packageName de Nequi aunque el texto mencione banco Davivienda`() {
+        val alert = PaymentNotificationParser.parseNotificationText(
+            packageName = "com.nequi.MobileApp",
+            rawTitle = "Nequi",
+            rawText = "Recibiste $50.000 de Juan desde el banco Davivienda"
+        )
+        assertEquals("Nequi", alert.wallet)
+    }
 }

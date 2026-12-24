@@ -48,7 +48,7 @@ class SentinelNotificationListener : NotificationListenerService() {
             if (packageName.isNullOrBlank()) return false
             if (SUPPORTED_PACKAGES.contains(packageName)) return true
             val lower = packageName.lowercase()
-            if (lower.contains("daviplata") || lower.contains("nequi") || lower.contains("bancolombia")) return true
+            if (lower.contains("daviplata") || lower.contains("davivienda") || lower.contains("nequi") || lower.contains("bancolombia")) return true
             return NotificationFilter.isSmsPackage(packageName)
         }
 

@@ -36,7 +36,7 @@ class NotificationInterceptor(
     private fun isPackageSupported(pkg: String): Boolean {
         if (supportedPackages.contains(pkg)) return true
         val lower = pkg.lowercase()
-        return lower.contains("daviplata") || lower.contains("nequi") || lower.contains("bancolombia")
+        return lower.contains("daviplata") || lower.contains("davivienda") || lower.contains("nequi") || lower.contains("bancolombia")
     }
 
     /**

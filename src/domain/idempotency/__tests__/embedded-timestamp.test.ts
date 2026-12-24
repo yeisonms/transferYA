@@ -70,6 +70,15 @@ describe('embedded-timestamp', () => {
       );
     });
 
+    it('extrae fecha y hora ISO en SMS Banco Davivienda 85104 (UTC-5)', () => {
+      const smsDavivienda =
+        'Banco Davivienda le informa pago de DANIEL FERNANDO LOPEZ SAR por 9500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 14:03:37.';
+      // 2026-12-04 14:03:37 COT (UTC-5) => 2026-12-04T19:03:37.000Z
+      expect(extractEmbeddedPaymentTimestampMs(smsDavivienda)).toBe(
+        Date.UTC(2026, 11, 4, 19, 3, 37),
+      );
+    });
+
     it('rechaza fechas imposibles, horas fuera de rango y textos sin fecha', () => {
       expect(
         extractEmbeddedPaymentTimestampMs('Recibiste $10.000 el 31/02/2026 a las 10:00 a.m.'),

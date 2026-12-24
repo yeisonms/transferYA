@@ -86,6 +86,41 @@ describe('Cliente de Meta WhatsApp Cloud API para Plantillas de Utilidad (Ticket
       expect(text).toMatch(/⏰ \*Hora:\* 02:45\s+(p\.\s*m\.|PM) — \*Saldo validado\*/i);
       expect(text).toContain('Entrega la mercancía con tranquilidad');
     });
+
+    it('debe etiquetar como Davivienda en WhatsApp cuando rawText corresponde a Banco Davivienda manteniendo DaviPlata intacto', () => {
+      const daviviendaText =
+        'Banco Davivienda le informa pago de DANIEL FERNANDO LOPEZ SAR por 9500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 14:03:37.';
+      expect(formatWalletDisplayName('DAVIPLATA', daviviendaText)).toBe('Davivienda');
+      expect(formatWalletBadge('DAVIPLATA', daviviendaText)).toEqual({
+        emoji: '🔴',
+        name: 'Davivienda',
+        combined: '🔴 Davivienda',
+      });
+
+      const daviplataText = 'DaviPlata le informa que recibio $25.000 de Laura Gomez';
+      expect(formatWalletDisplayName('DAVIPLATA', daviplataText)).toBe('Daviplata');
+      expect(formatWalletBadge('DAVIPLATA', daviplataText)).toEqual({
+        emoji: '🔴',
+        name: 'DaviPlata',
+        combined: '🔴 DaviPlata',
+      });
+
+      const humanized = buildHumanizedPaymentAlertText(
+        {
+          wallet: 'DAVIPLATA',
+          amount: 9500,
+          senderName: 'Daniel Fernando Lopez Sar',
+          reference: null,
+          rawText: daviviendaText,
+        },
+        {
+          isStale: false,
+          capturedAt: Date.UTC(2026, 11, 4, 19, 3, 37),
+          deviceLabel: 'Caja 1',
+        },
+      );
+      expect(humanized).toContain('🔴 Davivienda: *$ 9.500*');
+    });
   });
 
   describe('2. Constructor de Payloads y Despacho de Plantillas (WhatsAppCloudApiClient)', () => {

@@ -77,11 +77,14 @@ object NotificationFilter {
         // 890001 = Bancolombia Alertas
         // 85540  = Bancolombia Notificaciones
         // 85888  = DaviPlata
+        // 85104  = Banco Davivienda
         val isBankingSender = title.contains("890806") ||
                 title.contains("890001") ||
                 title.contains("85540") ||
                 title.contains("85888") ||
-                lowerTitle.contains("bancolombia")
+                title.contains("85104") ||
+                lowerTitle.contains("bancolombia") ||
+                lowerTitle.contains("davivienda")
 
         // Mensaje transaccional de Nequi Negocios / Bre-B
         val isNequiTransaction = lowerText.startsWith("nequi:") ||
@@ -94,6 +97,11 @@ object NotificationFilter {
                 lowerText.startsWith("daviplata le informa") ||
                 (lowerText.contains("daviplata") && lowerText.contains("recibi"))
 
+        // Mensaje transaccional de Banco Davivienda SMS
+        val isDaviviendaTransaction = lowerText.startsWith("banco davivienda le informa pago") ||
+                lowerText.startsWith("davivienda le informa pago") ||
+                (lowerText.contains("davivienda") && (lowerText.contains("le informa pago de") || lowerText.contains("recibi") || lowerText.contains("transfirieron")))
+
         // Mensaje transaccional de Bancolombia SMS
         val isBancolombiaTransaction = lowerText.startsWith("bancolombia:") ||
                 lowerText.contains("recibiste una transferencia de") ||
@@ -101,7 +109,7 @@ object NotificationFilter {
                 lowerText.contains("a la mano:") ||
                 (lowerText.contains("bancolombia") && (lowerText.contains("recibi") || lowerText.contains("transfirieron")))
 
-        return isBankingSender || isNequiTransaction || isDaviPlataTransaction || isBancolombiaTransaction
+        return isBankingSender || isNequiTransaction || isDaviPlataTransaction || isDaviviendaTransaction || isBancolombiaTransaction
     }
 
     /**
@@ -114,6 +122,8 @@ object NotificationFilter {
 
         return if (title.contains("85888") || lowerText.contains("daviplata")) {
             "com.davivienda.daviplata"
+        } else if (title.contains("85104") || lowerTitle.contains("davivienda") || lowerText.contains("banco davivienda") || lowerText.startsWith("davivienda")) {
+            "com.davivienda.bancamovil"
         } else if (title.contains("890001") || title.contains("85540") || lowerTitle.contains("bancolombia") || lowerText.startsWith("bancolombia:") || lowerText.contains("a la mano")) {
             "com.bancolombia.personas"
         } else {
