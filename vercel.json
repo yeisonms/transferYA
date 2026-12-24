@@ -2,6 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/downloads/:path*",
+      "destination": "https://play.google.com/store/apps/details?id=com.transferya.sentinel",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/go", "destination": "/go.html" },
     { "source": "/landing", "destination": "/landing.html" },
