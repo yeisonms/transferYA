@@ -1204,11 +1204,72 @@
       border-color: #A7F3D0 !important;
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05) !important;
     }
-    html:not(.dark) #noDevicesBanner h2 {
+    html:not(.dark) #noDevicesBanner h2,
+    html:not(.dark) #noDevicesBanner h3 {
       color: #0F172A !important;
     }
     html:not(.dark) #noDevicesBanner p {
       color: #475569 !important;
+    }
+    html:not(.dark) #noDevicesBanner p strong {
+      color: #0F172A !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-bg\/80 {
+      background-color: #F8FAFC !important;
+      border-color: #E2E8F0 !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-bg\/80:hover {
+      background-color: #FFFFFF !important;
+      border-color: #94A3B8 !important;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-cyan\/15 {
+      background-color: #E0F2FE !important;
+      color: #0369A1 !important;
+      border-color: #BAE6FD !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-emerald\/15 {
+      background-color: #DCFCE7 !important;
+      color: #047857 !important;
+      border-color: #A7F3D0 !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-amber\/15 {
+      background-color: #FEF3C7 !important;
+      color: #B45309 !important;
+      border-color: #FDE68A !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-bg\/80 .w-10.h-10.bg-ty-surface {
+      background-color: #FFFFFF !important;
+    }
+    html:not(.dark) #noDevicesBanner a.bg-ty-surface {
+      background-color: #FFFFFF !important;
+      border-color: #0284C7 !important;
+      color: #0369A1 !important;
+    }
+    html:not(.dark) #noDevicesBanner a.bg-ty-surface:hover {
+      background-color: #0284C7 !important;
+      color: #FFFFFF !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-bg\/80 button[onclick="openPairingModal()"] {
+      background-color: #FFFFFF !important;
+      border-color: #059669 !important;
+      color: #047857 !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-bg\/80 button[onclick="openPairingModal()"]:hover {
+      background-color: #059669 !important;
+      color: #FFFFFF !important;
+    }
+    html:not(.dark) #noDevicesBanner button[onclick*="openSecurityPrivacyModal"] {
+      color: #475569 !important;
+    }
+    html:not(.dark) #noDevicesBanner button[onclick*="openSecurityPrivacyModal"]:hover {
+      color: #047857 !important;
+    }
+    html:not(.dark) #noDevicesBanner .bg-ty-surface\/80 {
+      background-color: #ECFDF5 !important;
+      border-color: #A7F3D0 !important;
+      color: #047857 !important;
     }
 
     /* Tablas en Light Mode */
@@ -2324,21 +2385,21 @@
               </div>
 
               <div class="space-y-1.5">
-                <a href="/downloads/transferya-sentinel-v0.4.4-beta.apk" download="transferya-sentinel-v0.4.4-beta.apk"
+                <a href="https://play.google.com/store/apps/details?id=com.transferya.sentinel"
+                  target="_blank" rel="noopener noreferrer"
                   class="w-full py-2 px-3 rounded-lg bg-ty-surface border border-ty-cyan/40 hover:bg-ty-cyan hover:text-black text-ty-cyan font-bold font-mono text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3.609 1.814L13.792 12 3.61 22.186a1.98 1.98 0 01-.61-1.436V3.25c0-.56.23-1.067.609-1.436zm11.6 11.606l2.458 2.458-11.27 6.322 8.812-8.78zm3.67-2.06l2.31 1.296c.81.454.81 1.622 0 2.076l-2.31 1.296-2.67-2.67 2.67-1.998zM6.397 1.8l11.27 6.322-2.458 2.458-8.812-8.78z" />
                   </svg>
-                  <span>Descargar App Centinela</span>
+                  <span>Descargar en Google Play</span>
                 </a>
-                <button type="button" onclick="openSecurityPrivacyModal('apk-install')"
+                <button type="button" onclick="openSecurityPrivacyModal('play-store')"
                   class="text-[10px] font-mono text-ty-muted hover:text-ty-emerald flex items-center justify-center gap-1 w-full text-center transition-colors py-0.5">
-                  <svg class="w-3 h-3 text-ty-cyan shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-3 h-3 text-ty-emerald shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                   </svg>
-                  <span>¿Por qué Android muestra avisos al instalar?</span>
+                  <span>Verificada en Google Play · Ver Garantía de Privacidad</span>
                 </button>
               </div>
             </div>
@@ -2362,12 +2423,9 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-bold text-white group-hover:text-ty-emerald transition-colors">
-                    Toca "Escanear QR" y apunta
-                    Toca "Vincular en 1 Clic" o "Escanear QR"
+                    Vincular en 1 Clic o Escanear QR
                   </h3>
                   <p class="text-xs text-ty-muted mt-1 leading-relaxed">
-                    Toca <strong class="text-white">"Escanear QR"</strong> en la app y apunta la cámara a la pantalla de
-                    tu computador o tablet.
                     ¿Estás en este mismo celular? Toca <strong class="text-white">"Vincular en 1 Clic"</strong>. ¿Tienes
                     computador? Toca <strong class="text-white">"Escanear QR"</strong> y apunta la cámara a la pantalla.
                   </p>
@@ -2376,11 +2434,7 @@
 
               <button onclick="openPairingModal()"
                 class="w-full py-2 px-3 rounded-lg bg-ty-surface border border-ty-emerald/40 hover:bg-ty-emerald hover:text-black text-ty-emerald font-bold font-mono text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Mostrar Código QR</span>
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                 </svg>
@@ -3223,12 +3277,13 @@
                 title="Ver guía paso a paso para conectar">
                 <span>💡 Guía rápida</span>
               </button>
-              <a href="/downloads/transferya-sentinel-v0.4.4-beta.apk" download="transferya-sentinel-v0.4.4-beta.apk"
+              <a href="https://play.google.com/store/apps/details?id=com.transferya.sentinel"
+                target="_blank" rel="noopener noreferrer"
                 class="px-3.5 py-2.5 rounded-xl bg-ty-surface border border-ty-border hover:border-sky-500/50 text-sky-400 font-semibold text-xs transition-all flex items-center justify-center gap-2">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3.609 1.814L13.792 12 3.61 22.186a1.98 1.98 0 01-.61-1.436V3.25c0-.56.23-1.067.609-1.436zm11.6 11.606l2.458 2.458-11.27 6.322 8.812-8.78zm3.67-2.06l2.31 1.296c.81.454.81 1.622 0 2.076l-2.31 1.296-2.67-2.67 2.67-1.998zM6.397 1.8l11.27 6.322-2.458 2.458-8.812-8.78z" />
                 </svg>
-                <span>Descargar App (Android)</span>
+                <span>Descargar en Google Play</span>
               </a>
               <button onclick="openPairingModal()"
                 class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-sm">
@@ -4838,17 +4893,17 @@
       </details>
 
       <div class="pt-2 border-t border-ty-border/60 text-center space-y-1">
-        <a href="/downloads/transferya-sentinel-v0.4.4-beta.apk" download="transferya-sentinel-v0.4.4-beta.apk"
+        <a href="https://play.google.com/store/apps/details?id=com.transferya.sentinel"
+          target="_blank" rel="noopener noreferrer"
           class="text-[11px] font-mono text-ty-cyan hover:underline flex items-center justify-center gap-1.5">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3.609 1.814L13.792 12 3.61 22.186a1.98 1.98 0 01-.61-1.436V3.25c0-.56.23-1.067.609-1.436zm11.6 11.606l2.458 2.458-11.27 6.322 8.812-8.78zm3.67-2.06l2.31 1.296c.81.454.81 1.622 0 2.076l-2.31 1.296-2.67-2.67 2.67-1.998zM6.397 1.8l11.27 6.322-2.458 2.458-8.812-8.78z" />
           </svg>
-          <span>¿Aún no tienes la app? Descargar TransferYA Centinela para Android (APK v0.4.4 con Voz)</span>
+          <span>¿Aún no tienes la app? Descargar TransferYA Centinela en Google Play</span>
         </a>
-        <button type="button" onclick="openSecurityPrivacyModal('apk-install')"
+        <button type="button" onclick="openSecurityPrivacyModal('play-store')"
           class="text-[10px] font-mono text-ty-muted hover:text-ty-emerald flex items-center justify-center gap-1 mx-auto transition-colors">
-          <span>🛡️ ¿Por qué Android pide permisos especiales? Ver Garantía</span>
+          <span>🛡️ Verificada en Google Play · Ver Garantía de Privacidad</span>
         </button>
         <button type="button" onclick="closePairingModal(); openAssistedSetupModal();"
           class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center justify-center gap-1.5 mx-auto pt-1 transition-colors">
@@ -5660,26 +5715,21 @@
       <!-- Contenido en Acordeón / Puntos Clave -->
       <div class="space-y-4 text-xs">
 
-        <!-- Sección 1: Advertencia de Android al descargar APK -->
+        <!-- Sección 1: Verificación oficial en Google Play Store -->
         <div id="privacySecApkWarn" class="p-4 rounded-xl bg-ty-surface border border-ty-border transition-all">
           <h4 class="font-bold text-white flex items-center gap-2 text-sm">
             <span
-              class="w-6 h-6 rounded-lg bg-ty-amber/15 text-ty-amber border border-ty-amber/30 flex items-center justify-center shrink-0 text-xs">1</span>
-            <span>¿Por qué Android dice "este archivo puede dañar tu teléfono" al descargar el
-              APK?</span>
+              class="w-6 h-6 rounded-lg bg-ty-emerald/15 text-ty-emerald border border-ty-emerald/30 flex items-center justify-center shrink-0 text-xs">1</span>
+            <span>App verificada oficialmente en Google Play Store</span>
           </h4>
           <div class="mt-2 text-ty-muted space-y-1.5 leading-relaxed pl-8">
             <p>
-              Es un mensaje de seguridad <strong class="text-white">estándar y automático</strong> que
-              Google Chrome y Android muestran para <strong class="text-white">cualquier
-                aplicación</strong> que se descargue directamente desde una página web sin pasar por la
-              tienda de Google Play Store.
+              <strong class="text-ty-cyan">TransferYA Centinela</strong> está publicada y verificada oficialmente en
+              <strong class="text-white">Google Play Store</strong> y analizada por <strong class="text-ty-emerald">Google Play Protect</strong>.
             </p>
             <p>
-              El APK de <strong class="text-ty-cyan">TransferYA Centinela</strong> está firmado
-              digitalmente con certificados seguros, no contiene publicidad, no instala código oculto y
-              no daña tu equipo. Puedes pulsar <em class="text-white">"Descargar de todos modos"</em>
-              con 100% de confianza.
+              No necesitas descargar archivos externos: se instala de forma segura, no contiene publicidad ni código oculto,
+              y recibe <strong class="text-white">actualizaciones automáticas de seguridad</strong> directamente desde la tienda.
             </p>
           </div>
         </div>
@@ -5708,8 +5758,8 @@
                 <span>📱 ¿Tu celular dice "A la app se le negó el acceso"? (Android 13/14)</span>
               </p>
               <p class="text-[11px] text-ty-muted">
-                En celulares modernos (Xiaomi, Samsung, Motorola), Android restringe este permiso por defecto cuando se
-                descarga un APK. Para habilitarlo en 10 segundos:
+                Al instalar desde <strong class="text-white">Google Play Store</strong> este bloqueo ya no debería aparecer.
+                Si aún conservas una versión instalada anteriormente o tu fabricante aplica una restricción adicional, puedes habilitarlo en 10 segundos:
               </p>
               <ol class="list-decimal list-inside text-[11px] text-white/90 space-y-0.5 pt-0.5">
                 <li>Mantén presionado el ícono de <strong class="text-ty-cyan">TransferYA Centinela</strong> y toca
@@ -10442,7 +10492,7 @@
       if (!modal) return;
       modal.classList.remove("hidden");
       document.body.classList.add("overflow-hidden");
-      if (focusSection === "apk-install") {
+      if (focusSection === "play-store" || focusSection === "apk-install") {
         setTimeout(() => {
           const el = document.getElementById("privacySecApkWarn");
           if (el) {

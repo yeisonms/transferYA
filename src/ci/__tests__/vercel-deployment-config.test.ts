@@ -1,7 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+
+const PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.transferya.sentinel';
 
 describe('Validación de Configuración para Despliegue en Vercel', () => {
   const rootDir = process.cwd();
@@ -10,10 +13,19 @@ describe('Validación de Configuración para Despliegue en Vercel', () => {
   const indexHtmlPath = resolve(publicDirPath, 'index.html');
   const healthApiPath = resolve(rootDir, 'api', 'health.ts');
 
-  it('debe existir el archivo vercel.json configurando el outputDirectory hacia public', () => {
+  it('debe existir el archivo vercel.json configurando el outputDirectory hacia public y redirect de /downloads a Google Play', () => {
     expect(existsSync(vercelJsonPath)).toBe(true);
     const vercelConfig = JSON.parse(readFileSync(vercelJsonPath, 'utf-8'));
     expect(vercelConfig.outputDirectory).toBe('public');
+    expect(vercelConfig.redirects).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: '/downloads/:path*',
+          destination: PLAY_STORE_URL,
+          permanent: false,
+        }),
+      ]),
+    );
   });
 
   it('debe existir el directorio public/ con index.html para evitar el error STATIC_BUILD_NO_OUT_DIR', () => {
@@ -25,6 +37,17 @@ describe('Validación de Configuración para Despliegue en Vercel', () => {
     expect(htmlContent).toContain('Ingresar a mi Negocio');
     expect(htmlContent).toContain('Nequi');
     expect(htmlContent).toContain('DaviPlata');
+    // Validación de distribución oficial en Google Play (sin APKs locales)
+    expect(htmlContent).toContain(PLAY_STORE_URL);
+    expect(htmlContent).not.toContain('/downloads/transferya-sentinel-');
+    expect(htmlContent).not.toContain('.apk"');
+    const downloadsDir = resolve(publicDirPath, 'downloads');
+    if (existsSync(downloadsDir)) {
+      const apkFiles = readdirSync(downloadsDir).filter((f) =>
+        f.toLowerCase().endsWith('.apk'),
+      );
+      expect(apkFiles).toEqual([]);
+    }
     // Validación de Onboarding en 3 pasos para comercios nuevos
     expect(htmlContent).toContain('Guía de Inicio Rápido');
     expect(htmlContent).toContain('Descarga la app en el celular donde recibes la plata');
