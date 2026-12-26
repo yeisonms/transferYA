@@ -105,6 +105,21 @@ class NotificationFilterTest {
                 rawText = "Nequi: Recibiste $50.000 a través de Bre-B"
             )
         )
+
+        // SMS oficial Banco Davivienda desde 85104 (caso real Pan, Pan y Pan)
+        assertTrue(
+            NotificationFilter.isBankingSms(
+                rawTitle = "85104",
+                rawText = "Banco Davivienda le informa pago de DANIEL FERNANDO LOPEZ SAR por 9500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 14:03:37."
+            )
+        )
+        // SMS Banco Davivienda con título genérico
+        assertTrue(
+            NotificationFilter.isBankingSms(
+                rawTitle = "Mensajes",
+                rawText = "Banco Davivienda le informa pago de XIMENA DEL PILAR SANTANA por 7500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 11:18:44."
+            )
+        )
     }
 
     @Test
@@ -146,6 +161,13 @@ class NotificationFilterTest {
             NotificationFilter.resolveBankingPackageForSms(
                 "85888",
                 "DaviPlata le informa que recibio $50.000"
+            )
+        )
+        org.junit.jupiter.api.Assertions.assertEquals(
+            "com.davivienda.bancamovil",
+            NotificationFilter.resolveBankingPackageForSms(
+                "85104",
+                "Banco Davivienda le informa pago de DANIEL FERNANDO LOPEZ SAR por 9500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 14:03:37."
             )
         )
         org.junit.jupiter.api.Assertions.assertEquals(

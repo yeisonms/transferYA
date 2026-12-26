@@ -6,6 +6,7 @@ export type SupportedWalletPackage =
   | 'com.davivienda.daviplata'
   | 'com.daviplata.appfintech'
   | 'com.davivienda.daviplataapp'
+  | 'com.davivienda.bancamovil'
   | 'com.bancolombia.personas'
   | 'com.bancolombia.mimovil'
   | (string & {});

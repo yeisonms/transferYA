@@ -51,10 +51,20 @@ export function detectWallet(
   const pkg = (item.wallet_package || '').toLowerCase();
   const title = (item.raw_title || '').toLowerCase();
   const text = (item.raw_text || '').toLowerCase();
-  if (pkg.includes('bancolombia') || title.includes('bancolombia') || text.includes('bancolombia')) {
+  if (pkg.includes('bancolombia')) return 'BANCOLOMBIA';
+  if (pkg.includes('daviplata') || pkg.includes('davivienda')) return 'DAVIPLATA';
+  if (pkg.includes('nequi')) return 'NEQUI';
+  if (title.includes('bancolombia') || text.includes('bancolombia')) {
     return 'BANCOLOMBIA';
   }
-  if (pkg.includes('daviplata') || title.includes('daviplata') || text.includes('daviplata')) {
+  if (
+    title.includes('daviplata') ||
+    title.includes('davivienda') ||
+    title.includes('85104') ||
+    text.includes('daviplata') ||
+    text.includes('banco davivienda') ||
+    text.startsWith('davivienda')
+  ) {
     return 'DAVIPLATA';
   }
   return 'NEQUI';

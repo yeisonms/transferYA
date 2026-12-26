@@ -144,5 +144,57 @@ describe('Paso A — Módulo de Cierre de Turno y Cuadre de Caja en 1 Clic', () 
     expect(wa).toContain('🟡 *Total Bancolombia:* $ 185 COP (2 pagos)');
     expect(wa).toContain('🔴 *Total DaviPlata:* $ 0 COP (0 pagos)');
   });
+
+  it('debe agrupar pagos de Banco Davivienda (85104 / com.davivienda.bancamovil) dentro de DaviPlata y no en Nequi', () => {
+    expect(detectWallet({ wallet_package: 'com.davivienda.bancamovil' })).toBe('DAVIPLATA');
+    expect(
+      detectWallet({
+        raw_title: '85104',
+        raw_text: 'Banco Davivienda le informa pago de DANIEL FERNANDO LOPEZ SAR por 9500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 14:03:37.',
+      }),
+    ).toBe('DAVIPLATA');
+
+    const result = calculateTurnClosing({
+      merchantName: 'Pan, Pan y Pan',
+      deviceLabel: 'ALL',
+      scopeLabel: 'Turno Hoy Completo',
+      transactions: [
+        {
+          amount: 7500,
+          wallet_package: 'com.davivienda.bancamovil',
+          raw_title: '85104',
+          raw_text: 'Banco Davivienda le informa pago de XIMENA DEL PILAR SANTANA por 7500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 11:18:44.',
+          status: 'PROCESSED',
+        },
+        {
+          amount: 9500,
+          wallet_package: 'com.davivienda.bancamovil',
+          status: 'PROCESSED',
+        },
+      ],
+    });
+
+    expect(result.nequiSum).toBe(0);
+    expect(result.nequiCount).toBe(0);
+    expect(result.bancolombiaSum).toBe(0);
+    expect(result.daviSum).toBe(17000);
+    expect(result.daviCount).toBe(2);
+    expect(result.totalSum).toBe(17000);
+  });
+
+  it('debe priorizar wallet_package de Nequi sobre el banco emisor mencionado en el correo Bre-B', () => {
+    expect(
+      detectWallet({
+        wallet_package: 'com.nequi.inbound.email',
+        raw_text: 'Recibiste 50.000 de JUAN PEREZ el 24 de diciembre de 2026 a las 2:00 p.m, desde el banco Davivienda.',
+      }),
+    ).toBe('NEQUI');
+    expect(
+      detectWallet({
+        wallet_package: 'com.nequi.inbound.email',
+        raw_text: 'Recibiste 50.000 de JUAN PEREZ el 24 de diciembre de 2026 a las 2:00 p.m, desde el banco Daviplata.',
+      }),
+    ).toBe('NEQUI');
+  });
 });
 

@@ -488,6 +488,76 @@ describe('Motor de Parsing de Notificaciones Bancarias (Ticket 08)', () => {
         },
       });
     });
+
+    it('debe parsear SMS reales de Banco Davivienda desde 85104 (caso Pan, Pan y Pan) sin capturar T000 como referencia', () => {
+      const sms1 =
+        'Banco Davivienda le informa pago de XIMENA DEL PILAR SANTANA por 7500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 11:18:44.';
+      const sms2 =
+        'Banco Davivienda le informa pago de DANIEL FERNANDO LOPEZ SAR por 9500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 14:03:37.';
+      const sms3 =
+        'Banco Davivienda le informa pago de BEATRIZ CECILIA RIANO VAL por 115000 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 15:46:47.';
+
+      expect(
+        parseBankingNotification(sms1, '85104', 'com.davivienda.bancamovil'),
+      ).toEqual({
+        success: true,
+        payment: {
+          wallet: 'DAVIPLATA',
+          amount: 7500,
+          senderName: 'Ximena Del Pilar Santana',
+          reference: null,
+          rawText: sms1,
+        },
+      });
+
+      expect(
+        parseBankingNotification(sms2, '85104', 'com.google.android.apps.messaging'),
+      ).toEqual({
+        success: true,
+        payment: {
+          wallet: 'DAVIPLATA',
+          amount: 9500,
+          senderName: 'Daniel Fernando Lopez Sar',
+          reference: null,
+          rawText: sms2,
+        },
+      });
+
+      expect(parseBankingNotification(sms3, '85104')).toEqual({
+        success: true,
+        payment: {
+          wallet: 'DAVIPLATA',
+          amount: 115000,
+          senderName: 'Beatriz Cecilia Riano Val',
+          reference: null,
+          rawText: sms3,
+        },
+      });
+    });
+
+    it('debe rechazar egresos, compras y retiros de Banco Davivienda', () => {
+      expect(
+        parseBankingNotification(
+          'Banco Davivienda le informa compra por 45000 en SUPERMERCADO. 2026-12-04 14:03:37.',
+          '85104',
+          'com.davivienda.bancamovil',
+        ).success,
+      ).toBe(false);
+      expect(
+        parseBankingNotification(
+          'Banco Davivienda le informa retiro por 100000 en cajero. 2026-12-04 14:03:37.',
+          '85104',
+          'com.davivienda.bancamovil',
+        ).success,
+      ).toBe(false);
+      expect(
+        parseBankingNotification(
+          'Banco Davivienda le informa pago de factura por 80000 en CODENSA. 2026-12-04 14:03:37.',
+          '85104',
+          'com.davivienda.bancamovil',
+        ).success,
+      ).toBe(false);
+    });
   });
 });
 

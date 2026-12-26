@@ -548,11 +548,13 @@ export class SupabaseRepository
       const GENERIC_SENDERS = new Set([
         'transferencia bre b',
         'daviplata',
+        'davivienda',
         'bancolombia',
         'nequi',
         'cliente',
         'cliente nequi',
         'cliente daviplata',
+        'cliente davivienda',
         'cliente bancolombia',
       ]);
 

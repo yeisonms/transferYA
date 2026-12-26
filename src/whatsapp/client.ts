@@ -261,7 +261,7 @@ export class WhatsAppCloudApiClient implements IWhatsAppCloudApiClient {
     options: PaymentAlertOptions,
   ): Promise<WhatsAppSendResult> {
     const formattedAmount = formatCopCurrency(payment.amount);
-    const formattedWallet = formatWalletDisplayName(payment.wallet);
+    const formattedWallet = formatWalletDisplayName(payment.wallet, payment.rawText);
     const formattedTime = formatCapturedTime(options.capturedAt);
 
     let templateResult: WhatsAppSendResult;

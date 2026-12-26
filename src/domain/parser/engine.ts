@@ -47,6 +47,7 @@ const NEGATIVE_PATTERNS = [
   /\b(retiro exitoso|sacaste\s+\$|retiro en cajero|en cajero bancolombia|retiro por\s+\$)\b/i,
   // Pagos salientes / débitos / compras / facturas
   /\b(pagaste|enviaste|compraste|transferiste|retiraste|sacaste)\b/i,
+  /\b(le\s+informa\s+(?:compra|retiro|pago\s+de\s+factura|transferencia\s+realizada))\b/i,
   /\b(listo\s+tu\s+pago\s+en|tu\s+comprobante\s+de\s+pago|referente\s+de\s+pago|pago\s+de\s+factura|realizaste\s+un\s+pago|pago\s+pse|compra\s+por\s+\$|env[ií]o\s+de\s+plata(?:\s+exitoso|\s+por\s+[\$\d.,]+\s+fue\s+exitoso)|el\s+env[ií]o\s+de\s+plata\s+por|detalle\s+del\s+env[ií]o)\b/i,
   // Avisos de seguridad y claves dinámicas
   /\b(clave din[aá]mica|nuevo inicio de sesi[oó]n|detectamos un nuevo|informaci[oó]n de tus llaves)\b/i,
@@ -181,6 +182,21 @@ const PARSING_RULES: RegexRule[] = [
     amountGroup: 1,
     defaultSender: 'DaviPlata',
   },
+  // --- REGLAS BANCO DAVIVIENDA (SMS 85104 — agrupado en DAVIPLATA por Opción B) ---
+  // Banco Davivienda le informa pago de XIMENA DEL PILAR SANTANA por 7500 con comision de 0, a PAN PAN Y PAN en T000. 2026-12-04 11:18:44.
+  // NOTA: NO capturar T000 como referenceGroup porque es un código de terminal compartido entre todos los pagos del comercio.
+  {
+    wallet: 'DAVIPLATA',
+    pattern: /(?:Banco\s+)?Davivienda\s+le\s+informa\s+pago\s+de\s+(.+?)\s+por\s+([\$\d.,]+)(?:\s+con\s+comisi[oó]n\s+de\s+[\$\d.,]+)?(?:,\s*a\s+.+?)?(?:\s+en\s+[A-Z0-9*]+)?(?:\.|$)/i,
+    amountGroup: 2,
+    senderGroup: 1,
+  },
+  {
+    wallet: 'DAVIPLATA',
+    pattern: /(?:Banco\s+)?Davivienda\s+le\s+informa\s+(?:que\s+)?recibi[oó]\s+([\$\d.,\s]+?)\s+de\s+(.*?)(?:\.|$|\s*\(.*?\))/i,
+    amountGroup: 1,
+    senderGroup: 2,
+  },
 
   // --- REGLAS BANCOLOMBIA ---
   // Bancolombia: JEFFERSON, recibiste una transferencia de YEISON STIVEN MURCIA CALVO por $15.00 en tu cuenta *5871 conectada a la llave @jefferson0769 el 20/11/26 a las 10:39.
@@ -261,7 +277,8 @@ export function parseBankingNotification(
   } else if (
     walletPackage === 'com.davivienda.daviplata' ||
     walletPackage === 'com.daviplata.appfintech' ||
-    (walletPackage && /daviplata/i.test(walletPackage))
+    walletPackage === 'com.davivienda.bancamovil' ||
+    (walletPackage && /daviplata|davivienda/i.test(walletPackage))
   ) {
     expectedWallet = 'DAVIPLATA';
   } else if (
@@ -275,7 +292,10 @@ export function parseBankingNotification(
   } else if (
     /daviplata/i.test(rawTitle) ||
     /daviplata/i.test(rawText) ||
-    /\b85888\b/.test(rawTitle)
+    /\b85888\b/.test(rawTitle) ||
+    /davivienda/i.test(rawTitle) ||
+    /davivienda/i.test(rawText) ||
+    /\b85104\b/.test(rawTitle)
   ) {
     expectedWallet = 'DAVIPLATA';
   } else if (
